@@ -158,6 +158,9 @@ test("pulisci chat subito, con Annulla per ripensarci", async ({ page }) => {
   await box.fill("dove ho salvato le ricette?");
   await box.press("Enter");
   await expect(page.getByText("dove ho salvato le ricette?")).toBeVisible();
+  // Pulisci chat non è nell'intestazione ma in fondo alla conversazione.
+  await expect(page.locator("header").getByRole("button", { name: "Pulisci chat" })).toHaveCount(0);
+  await expect(page.locator("[data-fine-chat]").getByRole("button", { name: "Pulisci chat" })).toBeVisible();
   await page.getByRole("button", { name: "Pulisci chat" }).click();
   await expect(page.getByText("Chat pulita")).toBeVisible();
   await expect(page.getByText("Chiedimi qualsiasi cosa")).toBeVisible();
@@ -1587,7 +1590,8 @@ test("chat: domande d'esempio fatte con l'archivio; aiuto pratico oltre i conten
 // Distanza tra la fine dell'ultima risposta e il bordo alto del campo in fondo.
 async function spazioSopraCampo(page) {
   return page.evaluate(() => {
-    const risposte = document.querySelectorAll("[data-risposta]");
+    // L'ultima cosa della conversazione: "Pulisci chat" sotto l'ultima risposta.
+    const risposte = document.querySelectorAll("[data-risposta], [data-fine-chat]");
     const r = risposte[risposte.length - 1].getBoundingClientRect();
     return Math.round(document.querySelector("form.chat-composer").getBoundingClientRect().top - r.bottom);
   });

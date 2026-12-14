@@ -28,7 +28,11 @@ describe("displayTitle", () => {
     expect(displayTitle({ title: "T" })).toBe("T");
     expect(displayTitle({ place: { name: "Bar" } })).toBe("Bar");
     expect(displayTitle({ note: "prima riga\nseconda" })).toBe("prima riga");
-    expect(displayTitle({ url: "https://www.instagram.com/reel/abc/" })).toBe("instagram.com/reel/abc/");
+    expect(displayTitle({ url: "https://www.instagram.com/reel/abc/" })).toBe("Reel di Instagram");
+    expect(displayTitle({ url: "https://www.instagram.com/p/abc/" })).toBe("Post di Instagram");
+    expect(displayTitle({ url: "https://vm.tiktok.com/ZMabc/" })).toBe("Video di TikTok");
+    expect(displayTitle({ url: "https://youtube.com/shorts/x" })).toBe("Short di YouTube");
+    expect(displayTitle({ url: "https://www.example.com/articolo/lungo" })).toBe("Link da example.com");
     expect(displayTitle({})).toBe("Senza titolo");
   });
 });

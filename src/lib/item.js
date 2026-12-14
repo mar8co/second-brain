@@ -65,13 +65,25 @@ export function displayTitle(item) {
   if (item.place?.name) return item.place.name;
   if (item.file_name) return item.file_name;
   if (item.note) return item.note.split("\n")[0].slice(0, 80);
-  if (item.url) {
-    try {
-      const u = new URL(item.url);
-      return u.hostname.replace(/^www\./, "") + (u.pathname.length > 1 ? u.pathname : "");
-    } catch {
-      return item.url;
-    }
-  }
+  if (item.url) return titoloDalLink(item.url);
   return "Senza titolo";
+}
+
+// Contenuto senza titolo: un nome leggibile dal link ("Reel di Instagram",
+// "Video di TikTok", "Link da sito.it") invece dell'indirizzo lungo.
+const SOCIAL = [
+  [/(^|\.)instagram\.com$/, (p) => (/\/(reels?|tv)\//.test(p) ? "Reel di Instagram" : "Post di Instagram")],
+  [/(^|\.)tiktok\.com$/, () => "Video di TikTok"],
+  [/(^|\.)(youtube\.com|youtu\.be)$/, (p) => (/\/shorts\//.test(p) ? "Short di YouTube" : "Video di YouTube")],
+  [/(^|\.)(facebook\.com|fb\.watch)$/, () => "Post di Facebook"],
+];
+export function titoloDalLink(url) {
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^(www|m)\./, "");
+    const s = SOCIAL.find(([re]) => re.test(host));
+    return s ? s[1](u.pathname) : `Link da ${host}`;
+  } catch {
+    return url;
+  }
 }
