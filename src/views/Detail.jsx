@@ -284,11 +284,15 @@ function Scheda({ item, store, ai, archive, back, toast, pos, tot, hasPrev, hasN
         </ul>
       )}
 
-      {item.note && (
-        <section>
-          <h2 className="sezione !items-center">La tua nota <CopyNote text={item.note} /></h2>
-          <p className="whitespace-pre-wrap text-[1.05rem] font-semibold leading-[1.38]">{item.note}</p>
-        </section>
+      {anteprima ? (
+        item.note && (
+          <section>
+            <h2 className="sezione !items-center">La tua nota</h2>
+            <p className="whitespace-pre-wrap text-[1.05rem] font-semibold leading-[1.38]">{item.note}</p>
+          </section>
+        )
+      ) : (
+        <NotaSulPosto key={item.id} item={item} archive={archive} toast={toast} />
       )}
 
       {/* Riepilogo dell'AI: sempre etichettato e da verificare */}
@@ -413,7 +417,8 @@ function Scheda({ item, store, ai, archive, back, toast, pos, tot, hasPrev, hasN
             </div>
           )}
 
-          {item.url && item.type !== "file" && (
+          {/* Il riquadro per incollare la trascrizione solo se la lettura non è riuscita. */}
+          {item.url && item.type !== "file" && (problem || !item.extracted_text) && (
             <div>
               <h3 className="micro mb-1 font-semibold">Trascrizione del video</h3>
               <p className="text-[0.92rem] font-medium leading-snug text-tenue">
@@ -460,7 +465,6 @@ function EditForm({ item, archive, onDone }) {
   // Si parte dal titolo che si vede (anche quello scritto dall'AI).
   const shown = (!item.ai?.titolo_manuale && typeof item.ai?.titolo === "string" && item.ai.titolo.trim()) || item.title || "";
   const [title, setTitle] = useState(shown);
-  const [note, setNote] = useState(item.note || "");
   const [description, setDescription] = useState(item.description || "");
   const [type, setType] = useState(item.type);
   const [categories, setCategories] = useState(item.categories || []);
@@ -476,7 +480,7 @@ function EditForm({ item, archive, onDone }) {
       const manual = title.trim() !== shown.trim();
       await archive.update(item.id, {
         ...(manual ? { title: title.trim() || null, ...(item.ai ? { ai: { ...item.ai, titolo_manuale: true } } : {}) } : {}),
-        note: note.trim() || null, description: description.trim() || null, type, categories, tags });
+        description: description.trim() || null, type, categories, tags });
       onDone();
     } catch (err) {
       setError(err.message);
@@ -493,6 +497,10 @@ function EditForm({ item, archive, onDone }) {
           <label htmlFor="ed-title" className="etichetta">Titolo</label>
           <input id="ed-title" className="campo" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={300} autoComplete="off" />
         </div>
+        <div>
+          <label htmlFor="ed-desc" className="etichetta">Descrizione</label>
+          <textarea id="ed-desc" className="campo min-h-[90px]" value={description} onChange={(e) => setDescription(e.target.value)} />
+        </div>
         <fieldset>
           <legend className="etichetta">Tipo</legend>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -503,14 +511,7 @@ function EditForm({ item, archive, onDone }) {
             ))}
           </div>
         </fieldset>
-        <div>
-          <label htmlFor="ed-note" className="etichetta">La tua nota</label>
-          <textarea id="ed-note" className="campo min-h-[110px]" value={note} onChange={(e) => setNote(e.target.value)} />
-        </div>
-        <div>
-          <label htmlFor="ed-desc" className="etichetta">Descrizione</label>
-          <textarea id="ed-desc" className="campo min-h-[90px]" value={description} onChange={(e) => setDescription(e.target.value)} />
-        </div>
+        {/* Le categorie proposte sono solo quelle già usate nell'archivio. */}
         <ChipEditor label="Categorie" values={categories} onChange={setCategories} suggestions={archive.categories} placeholder="Scegli o scrivi e premi Invio" />
         <ChipEditor label="Tag" values={tags} onChange={setTags} lowercase suggestions={item.ai?.tags || []} placeholder="Scrivi e premi Invio" />
         {error && <ErrorBox>{error}</ErrorBox>}
@@ -520,5 +521,57 @@ function EditForm({ item, archive, onDone }) {
         </div>
       </form>
     </Page>
+  );
+}
+
+// La tua nota, scritta direttamente nella scheda: si salva quando esci dal
+// campo e dopo un secondo di pausa nella scrittura (su iPhone l'app può
+// chiudersi con la tastiera aperta).
+function NotaSulPosto({ item, archive, toast }) {
+  const [testo, setTesto] = useState(item.note || "");
+  const salvato = useRef(item.note || "");
+  const timer = useRef(null);
+  const daDire = useRef(false);
+  const id = useId();
+  const salva = async (avvisa) => {
+    clearTimeout(timer.current);
+    const v = testo.trim();
+    if (v === salvato.current.trim()) {
+      // Già salvata durante la pausa: l'avviso arriva uscendo dal campo.
+      if (avvisa && daDire.current) toast(v ? "Nota salvata" : "Nota tolta");
+      if (avvisa) daDire.current = false;
+      return;
+    }
+    salvato.current = v;
+    try {
+      await archive.update(item.id, { note: v || null });
+      daDire.current = !avvisa;
+      if (avvisa) toast(v ? "Nota salvata" : "Nota tolta");
+    } catch {
+      salvato.current = "";
+      toast("Nota non salvata: riprova");
+    }
+  };
+  useEffect(() => {
+    if (testo.trim() === salvato.current.trim()) return undefined;
+    timer.current = setTimeout(() => salva(false), 1000);
+    return () => clearTimeout(timer.current);
+  }, [testo]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <section data-nota>
+      <h2 className="sezione !items-center">
+        <label htmlFor={id}>La tua nota</label>
+        {testo.trim() && <CopyNote text={testo.trim()} />}
+      </h2>
+      <textarea
+        id={id}
+        className="campo min-h-[88px] text-[1.05rem] font-semibold leading-[1.38]"
+        value={testo}
+        placeholder="Aggiungi una nota per ritrovarlo"
+        onChange={(e) => setTesto(e.target.value)}
+        onBlur={() => salva(true)}
+        maxLength={20000}
+      />
+    </section>
   );
 }
