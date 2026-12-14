@@ -213,11 +213,6 @@ export default function Chat({ archive, query, navigate, openItem, toast, ai, sy
         <header ref={testataRef} className="testata sticky top-0 z-20 -mx-4 bg-sfondo px-4 !pb-2.5">
           <h1 className="marchio">second-brain</h1>
           <div className="flex items-center gap-2">
-            {log.length > 0 && (
-              <button type="button" className="pillola" onClick={clearLog}>
-                Pulisci chat
-              </button>
-            )}
             <button type="button" className="tondo" aria-label="Impostazioni" onClick={() => navigate("/impostazioni")}>
               <Settings className="h-[18px] w-[18px]" strokeWidth={2.6} aria-hidden="true" />
             </button>
@@ -268,6 +263,14 @@ export default function Chat({ archive, query, navigate, openItem, toast, ai, sy
               </li>
             ))}
           </ol>
+        )}
+        {/* Pulisci chat in fondo alla conversazione, discreto, con Annulla. */}
+        {!loading && log.length > 0 && (
+          <p className="mt-2 text-center" data-fine-chat>
+            <button type="button" className="link min-h-[44px] text-[0.85rem] text-tenue" onClick={clearLog}>
+              Pulisci chat
+            </button>
+          </p>
         )}
         <div ref={endRef} />
       </main>
