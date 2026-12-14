@@ -20,7 +20,8 @@ import { isImage, isVideo } from "../lib/files.js";
 import { leggiFileUrl, precarica, urlNoto, useCoverUrl } from "../lib/fileurl.js";
 import { TRANSCRIPT_SOURCE, unreadFile } from "../lib/enrich.js";
 import { formatVia } from "../lib/indirizzi.js";
-import { mapsUrl, restaurantsOf } from "../lib/spots.js";
+import { eventsOf, mapsUrl, restaurantsOf } from "../lib/spots.js";
+import { EventiDelContenuto } from "../components/Spots.jsx";
 import { coloreGalleria, posizioneInGalleria, rimettiNellaGalleria, togliDallaGalleria, vicini } from "../lib/galleria.js";
 import { arrivoDaCarosello, chiediEntrata, entrataScheda, useCarosello } from "../hooks/useCarosello.js";
 
@@ -148,6 +149,7 @@ function Scheda({ item, store, ai, archive, back, toast, pos, tot, hasPrev, hasN
     };
   }, [item?.id, item?.file_path, store]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const eventi = eventsOf([item]);
   const luoghi = restaurantsOf([item]).flatMap((r) => r.streets.map((a) => ({ r, a }))).slice(0, 12);
 
   const run = async (label, fn) => {
@@ -284,19 +286,20 @@ function Scheda({ item, store, ai, archive, back, toast, pos, tot, hasPrev, hasN
 
       {/* Riepilogo dell'AI: sempre etichettato e da verificare */}
       {item.ai ? (
-        <div className="mt-5 space-y-3">
-          {points.length > 0 && (
-            <section className="rounded-[18px] bg-[var(--superficie)] p-4">
-              <h2 className="sezione">Punti chiave</h2>
-              <ul className="righe mt-1">
-                {points.map((p, i) => <li key={i} className="py-1.5 font-semibold leading-snug">{p}</li>)}
-              </ul>
-            </section>
-          )}
-          <section className="rounded-[18px] bg-[var(--superficie)] p-4">
+        <div className="mt-5">
+          {/* Riepilogo e punti chiave in un solo blocco, il riepilogo per primo. */}
+          <section className="rounded-[18px] bg-[var(--superficie)] p-4" data-riepilogo>
             <h2 className="sezione">Riepilogo</h2>
             <AiBadge>{item.ai.applied ? "Categorie e tag assegnati dall'AI · da verificare" : "Generato dall'AI · da verificare"}</AiBadge>
             {item.ai.summary ? <p className="mt-2.5 font-medium leading-snug">{item.ai.summary}</p> : <p className="mt-2.5 font-medium text-tenue">Dati insufficienti per un riassunto.</p>}
+            {points.length > 0 && (
+              <>
+                <h3 className="micro mt-4 font-bold">Punti chiave</h3>
+                <ul className="righe mt-1">
+                  {points.map((p, i) => <li key={i} className="py-1.5 font-semibold leading-snug">{p}</li>)}
+                </ul>
+              </>
+            )}
           </section>
         </div>
       ) : ai && item.status !== "processing" ? (
@@ -304,6 +307,34 @@ function Scheda({ item, store, ai, archive, back, toast, pos, tot, hasPrev, hasN
           {busy === "classify" ? "Analizzo…" : "Proponi categorie e tag con l'AI"}
         </button>
       ) : null}
+
+      {/* Categorie e tag senza titolo; le proposte dell'AI sono pillole da toccare. */}
+      {(item.categories?.length > 0 || item.tags?.length > 0 || aiCats.length > 0 || aiTags.length > 0) && (
+        <section className="mt-3" data-categorie>
+          <ul className="flex flex-wrap gap-1.5" aria-label="Categorie e tag">
+            {(item.categories || []).map((c) => <li key={c} className="pillola attiva">{c}</li>)}
+            {(item.tags || []).map((t) => <li key={t} className="pillola">#{t}</li>)}
+          </ul>
+          <button type="button" className="link mt-1.5 text-[0.85rem]" onClick={onEdit}>Cambia categorie e tag</button>
+          {(aiCats.length > 0 || aiTags.length > 0) && (
+            <div className="mt-3">
+              <p className="micro mb-1.5 font-semibold">Proposte dell'AI (tocca per aggiungere)</p>
+              <div className="flex flex-wrap gap-1.5">
+                {aiCats.map((c) => (
+                  <button key={`c-${c}`} type="button" className="pillola" onClick={() => acceptAi([c], [])}>+ {c}</button>
+                ))}
+                {aiTags.map((t) => (
+                  <button key={`t-${t}`} type="button" className="pillola" onClick={() => acceptAi([], [t])}>+ #{t}</button>
+                ))}
+              </div>
+              <button type="button" className="link mt-1" onClick={() => acceptAi(aiCats, aiTags)}>
+                Accetta tutte
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+      <EventiDelContenuto events={eventi} />
 
       <div className="mt-4 grid grid-cols-2 gap-3">
         <button type="button" className="bottone chiaro" onClick={onEdit}>
@@ -386,31 +417,6 @@ function Scheda({ item, store, ai, archive, back, toast, pos, tot, hasPrev, hasN
             </button>
           )}
 
-      {/* Categorie e tag senza titolo; le proposte dell'AI sono pillole da toccare. */}
-      {(item.categories?.length > 0 || item.tags?.length > 0 || aiCats.length > 0 || aiTags.length > 0) && (
-        <section className="border-t border-riga pt-4">
-          <ul className="flex flex-wrap gap-1.5" aria-label="Categorie e tag">
-            {(item.categories || []).map((c) => <li key={c} className="pillola attiva">{c}</li>)}
-            {(item.tags || []).map((t) => <li key={t} className="pillola">#{t}</li>)}
-          </ul>
-          {(aiCats.length > 0 || aiTags.length > 0) && (
-            <div className="mt-3">
-              <p className="micro mb-1.5 font-semibold">Proposte dell'AI (tocca per aggiungere)</p>
-              <div className="flex flex-wrap gap-1.5">
-                {aiCats.map((c) => (
-                  <button key={`c-${c}`} type="button" className="pillola" onClick={() => acceptAi([c], [])}>+ {c}</button>
-                ))}
-                {aiTags.map((t) => (
-                  <button key={`t-${t}`} type="button" className="pillola" onClick={() => acceptAi([], [t])}>+ #{t}</button>
-                ))}
-              </div>
-              <button type="button" className="link mt-1" onClick={() => acceptAi(aiCats, aiTags)}>
-                Accetta tutte
-              </button>
-            </div>
-          )}
-        </section>
-      )}
         </div>
       </details>
     </Tag>
