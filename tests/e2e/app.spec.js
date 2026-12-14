@@ -198,14 +198,38 @@ test("chat: si apre dall'inizio dell'ultima risposta, anche se è lunga, non dal
 });
 
 test("trascrizione incollata a mano su un link: salvata e mostrata come testo estratto", async ({ page }) => {
+  // Link letto bene: niente riquadro per la trascrizione.
   await addLink(page, `${FIX}/ricetta`);
   await expect(page.getByText("Analizzato", { exact: true })).toBeVisible();
+  await page.getByText("Dettagli", { exact: true }).click();
+  await expect(page.getByLabel("Testo della trascrizione")).toHaveCount(0);
+  // Link non leggibile: il riquadro c'è.
+  await addLink(page, `${FIX}/reel-privato`);
+  await expect(page.getByText("Non accessibile", { exact: true })).toBeVisible();
   await page.getByText("Dettagli", { exact: true }).click();
   await page.getByLabel("Testo della trascrizione").fill("Mettete il pecorino nella ciotola e mantecate fuori dal fuoco.");
   await page.getByRole("button", { name: "Salva trascrizione" }).click();
   await expect(page.getByText("Trascrizione salvata")).toBeVisible();
   await expect(page.getByText(/fonte: trascrizione incollata da te/)).toBeVisible();
   await expect(page.getByText("mantecate fuori dal fuoco")).toBeVisible();
+});
+
+test("la tua nota si scrive nella scheda, senza Modifica, e resta dopo il ricaricamento", async ({ page }) => {
+  await addLink(page, `${FIX}/ricetta`);
+  await expect(page.getByText("Analizzato", { exact: true })).toBeVisible();
+  const nota = page.getByLabel("La tua nota");
+  await expect(nota).toHaveAttribute("placeholder", "Aggiungi una nota per ritrovarlo");
+  await nota.fill("da rifare per la cena di sabato");
+  await nota.blur();
+  await expect(page.getByText("Nota salvata")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("La tua nota")).toHaveValue("da rifare per la cena di sabato");
+  // Modifica non ha più la nota: titolo, descrizione, tipo, categorie e tag.
+  await azione(page, "Modifica");
+  await expect(page.getByRole("heading", { name: "Modifica" })).toBeVisible();
+  await expect(page.getByLabel("La tua nota")).toHaveCount(0);
+  await expect(page.getByLabel("Titolo")).toBeVisible();
+  await expect(page.getByLabel("Descrizione")).toBeVisible();
 });
 
 test("salva una nota, la ritrova dopo il ricaricamento e la elimina", async ({ page }) => {
