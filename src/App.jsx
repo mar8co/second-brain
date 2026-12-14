@@ -19,7 +19,8 @@ import { takeSharedFiles } from "./lib/shared.js";
 import FilePreview from "./components/FilePreview.jsx";
 import Chat from "./views/Chat.jsx";
 import Archive from "./views/Archive.jsx";
-import Add from "./views/Add.jsx";
+import SalvaFoglio from "./components/SalvaFoglio.jsx";
+import { inizialeDaQuery } from "./lib/salva.js";
 import Detail from "./views/Detail.jsx";
 import Settings from "./views/Settings.jsx";
 import Login from "./views/Login.jsx";
@@ -96,13 +97,19 @@ function Shell({ auth }) {
     navigate("/", { replace: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Foglio Salva: dal + in ogni schermata, oppure da /aggiungi (scorciatoia
+  // dell'icona, /aggiungi?text=…), che apre la Chat con il foglio già pieno.
+  const [salva, setSalva] = useState(null);
+  const daAggiungi = path === "/aggiungi";
+  const foglioSalva = daAggiungi ? inizialeDaQuery(query) : salva;
+  const chiudiSalva = () => (daAggiungi ? navigate("/", { replace: true }) : setSalva(null));
+
   const openItem = useCallback((it) => navigate(`/elemento/${it.id}`), [navigate]);
   const common = { archive, query, navigate, back, openItem, toast, ai: aiStatus.ai };
 
   let view;
   const m = path.match(/^\/elemento\/([\w-]+)$/);
   if (m) view = <Detail key={m[1]} id={m[1]} store={store} {...common} />;
-  else if (path === "/aggiungi") view = <Add {...common} />;
   else if (path === "/archivio") view = <Archive store={store} {...common} />;
   else if (path === "/impostazioni")
     view = (
@@ -116,7 +123,8 @@ function Shell({ auth }) {
       <PreferitiContext.Provider value={togglePreferito}>
       {view}
       {condivisi && <FilePreview initial={condivisi} archive={archive} toast={toast} onClose={() => setCondivisi(null)} />}
-      <BottomNav path={path} navigate={navigate} archive={archive} toast={toast} />
+      {foglioSalva && <SalvaFoglio archive={archive} navigate={navigate} toast={toast} iniziale={foglioSalva} onClose={chiudiSalva} />}
+      <BottomNav path={path} navigate={navigate} onSalva={() => setSalva({})} />
       <div role="status" aria-live="polite">
         {toastMsg && (
           <div

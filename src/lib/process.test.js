@@ -176,6 +176,14 @@ describe("scheda di memoria dell'AI", () => {
     expect(out.categories).toEqual(["Mie", "Tecnologia"]);
   });
 
+  it("appena salvato: titolo e categorie messi a mano mentre l'AI lavora restano", async () => {
+    classify.mockResolvedValueOnce({ ...digest, titolo: "Titolo dell'AI" });
+    const now = { id: "w", title: "Il mio titolo", categories: ["Acquisti"], tags: [] };
+    const out = await classifyItem({ id: "w", title: null, categories: [], tags: [] }, { store, categories: [], apply: true, keepApplied: true, latest: () => now });
+    expect(out.categories).toEqual(["Acquisti", "Tecnologia"]);
+    expect(out.ai).toMatchObject({ titolo: "Titolo dell'AI", titolo_manuale: true });
+  });
+
   it("toglie solo l'avviso dell'AI dal dettaglio", () => {
     expect(withoutAiFailure("AI non disponibile: limite raggiunto.")).toBeNull();
     expect(withoutAiFailure("Letto in parte. AI non disponibile: x")).toBe("Letto in parte.");

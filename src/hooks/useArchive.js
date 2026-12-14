@@ -86,10 +86,16 @@ export function useArchive(store, { ai }) {
   const busy = useRef(new Set());
 
   // apply=false: le categorie e i tag dell'AI restano proposte.
+  const itemsRef = useRef(items);
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+
   const runProcess = useCallback(
     (item, { apply = true } = {}) => {
       busy.current.add(item.id);
-      return processItem(item, { store, onUpdate: upsert, ai: aiRef.current, categories: catRef.current, apply })
+      const latest = () => itemsRef.current.find((x) => x.id === item.id) || null;
+      return processItem(item, { store, onUpdate: upsert, ai: aiRef.current, categories: catRef.current, apply, latest })
         .catch((e) => {
           // L'elemento è comunque salvato: mostriamo l'errore nello stato.
           console.warn("Elaborazione non riuscita", e);
@@ -108,11 +114,6 @@ export function useArchive(store, { ai }) {
     },
     [store, upsert, runProcess],
   );
-
-  const itemsRef = useRef(items);
-  useEffect(() => {
-    itemsRef.current = items;
-  }, [items]);
 
   // Scritture in fila per ogni elemento: una modifica calcolata dall'elemento
   // (updateWith) parte dalla versione più recente, anche da quella appena

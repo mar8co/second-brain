@@ -12,7 +12,6 @@ test.beforeEach(async ({ page }, info) => {
   await page.addInitScript(() => window.localStorage.setItem("sb-vista", "lista"));
 });
 
-// "Altri campi (facoltativi)" è chiuso: lo apre se serve (titolo, nota del link, categorie, tag).
 // Menu "…" della pagina principale dell'Archivio: filtri, vista e ordine dei box.
 // Comandi dell'Archivio: pill Box/Lista e Filtri a destra.
 async function opzione(page, voce) {
@@ -29,19 +28,36 @@ async function vista(page, v) {
   if (await pill.count()) await pill.click();
 }
 
-async function apriAltri(page) {
-  const d = page.locator("details", { hasText: "Altri campi (facoltativi)" });
-  if ((await d.getAttribute("open")) === null) await d.locator("summary").click();
+// Foglio Salva dal + nella barra in basso.
+async function apriSalva(page) {
+  await page.locator(".barra-piu").getByRole("button", { name: "Salva qualcosa" }).click();
+  return page.getByRole("dialog", { name: "Salva" });
 }
 
 async function addLink(page, url, note) {
-  await page.goto("/aggiungi");
-  await page.getByLabel("Link", { exact: true }).fill(url);
-  if (note) {
-    await apriAltri(page);
-    await page.getByLabel("Nota (facoltativa)").fill(note);
+  if (!page.url().startsWith("http")) await page.goto("/");
+  const foglio = await apriSalva(page);
+  await foglio.getByLabel("Link o testo").fill(url);
+  if (note) await foglio.getByLabel(/^Perché lo salvi/).fill(note);
+  await foglio.getByRole("button", { name: "Salva", exact: true }).click();
+}
+
+// Nota scritta nel foglio Salva; titolo e categorie, se servono, da Modifica nella scheda.
+async function addNota(page, testo, { titolo, categorie = [] } = {}) {
+  if (!page.url().startsWith("http")) await page.goto("/");
+  const foglio = await apriSalva(page);
+  await foglio.getByLabel("Link o testo").fill(testo);
+  await foglio.getByRole("button", { name: "Salva", exact: true }).click();
+  await expect(page).toHaveURL(/\/elemento\//);
+  if (!titolo && !categorie.length) return;
+  await azione(page, "Modifica");
+  if (titolo) await page.getByLabel("Titolo", { exact: true }).fill(titolo);
+  for (const c of categorie) {
+    await page.getByRole("textbox", { name: "Categorie" }).fill(c);
+    await page.getByRole("textbox", { name: "Categorie" }).press("Enter");
   }
-  await page.getByRole("button", { name: "Salva", exact: true }).click();
+  await page.getByRole("button", { name: "Salva modifiche" }).click();
+  await expect(page.getByRole("button", { name: "Salva modifiche" })).toHaveCount(0);
 }
 
 // Azione del menu "…" della scheda di un contenuto.
@@ -233,14 +249,7 @@ test("la tua nota si scrive nella scheda, senza Modifica, e resta dopo il ricari
 });
 
 test("salva una nota, la ritrova dopo il ricaricamento e la elimina", async ({ page }) => {
-  await page.goto("/aggiungi");
-  await page.getByRole("tab", { name: "Nota" }).click();
-  await apriAltri(page);
-  await page.getByLabel(/^Titolo/).fill("Idea regalo per Giulia");
-  await page.getByLabel("Testo").fill("Lampada da lettura in ottone");
-  await page.getByRole("textbox", { name: "Categorie" }).fill("Acquisti");
-  await page.getByRole("textbox", { name: "Categorie" }).press("Enter");
-  await page.getByRole("button", { name: "Salva", exact: true }).click();
+  await addNota(page, "Lampada da lettura in ottone", { titolo: "Idea regalo per Giulia", categorie: ["Acquisti"] });
 
   await expect(page).toHaveURL(/\/elemento\//);
   await expect(page.getByRole("heading", { name: "Idea regalo per Giulia" })).toBeVisible();
@@ -313,6 +322,7 @@ test("link leggibile: Analizzato, testo estratto, categorie assegnate dall'AI", 
 test("contenuti salvati senza AI: rielaborati da soli all'apertura dell'app", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => localStorage.setItem("second-brain-settings", JSON.stringify({ autoAi: false })));
+  await page.reload();
   await addLink(page, `${FIX}/ricetta`);
   await expect(page.getByText("Analizzato", { exact: true })).toBeVisible();
   await expect(page.getByText("Punti chiave")).toHaveCount(0);
@@ -336,22 +346,22 @@ test("contenuto dietro login: Non accessibile con spiegazione, link conservato",
   await expect(page.getByRole("link", { name: "Apri l'originale" })).toHaveAttribute("href", `${FIX}/reel-privato`);
 });
 
-test("indirizzo da Comandi Rapidi: /aggiungi?text= estrae il link", async ({ page }) => {
+test("indirizzo da Comandi Rapidi: /aggiungi?text= apre il foglio Salva già pieno, il link si legge e il testo diventa la nota", async ({ page }) => {
   const shared = `Guarda questo! ${FIX}/ricetta`;
   await page.goto(`/aggiungi?text=${encodeURIComponent(shared)}`);
-  await expect(page.getByLabel("Link", { exact: true })).toHaveValue(`${FIX}/ricetta`);
-  await expect(page.getByLabel("Nota (facoltativa)")).toHaveValue("Guarda questo!");
+  const foglio = page.getByRole("dialog", { name: "Salva" });
+  await expect(foglio.getByLabel("Link o testo")).toHaveValue(shared);
+  await expect(foglio.getByText(/^Link da /)).toBeVisible();
+  await foglio.getByRole("button", { name: "Salva", exact: true }).click();
+  await expect(page).toHaveURL(/\/elemento\//);
+  await expect(page.getByLabel("La tua nota")).toHaveValue("Guarda questo!");
+  await expect(page.getByText("Analizzato", { exact: true })).toBeVisible();
 });
 
 test("ricerca, filtri e domanda sull'archivio con fonti", async ({ page }) => {
   await addLink(page, `${FIX}/ricetta`);
   await expect(page.getByText("Analizzato", { exact: true })).toBeVisible();
-  await page.goto("/aggiungi");
-  await page.getByRole("tab", { name: "Nota" }).click();
-  await apriAltri(page);
-  await page.getByLabel(/^Titolo/).fill("Trattoria Da Enzo");
-  await page.getByLabel("Testo").fill("ristorante a Roma, Trastevere");
-  await page.getByRole("button", { name: "Salva", exact: true }).click();
+  await addNota(page, "ristorante a Roma, Trastevere", { titolo: "Trattoria Da Enzo" });
   await expect(page).toHaveURL(/\/elemento\//);
 
   // Ricerca testuale (trova anche nel testo estratto)
@@ -475,7 +485,7 @@ test("ricerca, filtri e domanda sull'archivio con fonti", async ({ page }) => {
 
 test("carica un file di testo dal + della chat: testo estratto e cercabile", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel("Scegli foto, video o file").setInputFiles({ name: "appunti.md", mimeType: "text/markdown", buffer: Buffer.from("# Docker\nComando utile: docker compose up -d") });
+  await (await apriSalva(page)).getByLabel("Scegli foto, video o file").setInputFiles({ name: "appunti.md", mimeType: "text/markdown", buffer: Buffer.from("# Docker\nComando utile: docker compose up -d") });
   await page.getByRole("button", { name: /^Salva \d+ (foto|file)$/ }).click();
   await expect(page.getByText("Salvato nell'archivio")).toBeVisible();
   await page.goto("/archivio?q=compose");
@@ -484,21 +494,36 @@ test("carica un file di testo dal + della chat: testo estratto e cercabile", asy
 
 test("file non ammesso dal +: errore chiaro, niente salvataggio", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel("Scegli foto, video o file").setInputFiles({ name: "virus.exe", mimeType: "application/x-msdownload", buffer: Buffer.from("MZ") });
+  await (await apriSalva(page)).getByLabel("Scegli foto, video o file").setInputFiles({ name: "virus.exe", mimeType: "application/x-msdownload", buffer: Buffer.from("MZ") });
   await page.getByRole("button", { name: /^Salva \d+ (foto|file)$/ }).click();
   await expect(page.getByText(/Tipo di file non supportato/).first()).toBeVisible();
 });
 
-test("Aggiungi ha solo Link e Nota (i file si aggiungono dal +)", async ({ page }) => {
-  await page.goto("/aggiungi");
-  await expect(page.getByRole("tab")).toHaveText(["Link", "Nota"]);
-});
-
-test("link non valido: messaggio di errore", async ({ page }) => {
-  await page.goto("/aggiungi");
-  await page.getByLabel("Link", { exact: true }).fill("non è un link");
-  await page.getByRole("button", { name: "Salva", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("Inserisci un link valido");
+test("foglio Salva: Incolla e salva, un campo per link o testo, foto video e file; niente pagina Aggiungi", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/");
+  const foglio = await apriSalva(page);
+  await expect(foglio.getByRole("button", { name: "Incolla e salva" })).toBeVisible();
+  await expect(foglio.getByLabel("Link o testo")).toBeVisible();
+  await expect(foglio.getByRole("button", { name: "Foto, video o file" })).toBeVisible();
+  // Niente titolo, categorie o tag: li mette l'AI. "Perché lo salvi?" solo con un link.
+  await expect(foglio.getByLabel(/^Titolo/)).toHaveCount(0);
+  await expect(foglio.getByLabel(/^Perché lo salvi/)).toHaveCount(0);
+  await foglio.getByLabel("Link o testo").fill("non è un link");
+  await expect(foglio.getByText("La salvo come nota.")).toBeVisible();
+  await foglio.getByLabel("Link o testo").fill("");
+  await expect(foglio.getByRole("button", { name: "Salva", exact: true })).toBeDisabled();
+  // Appunti vuoti: il cursore va nel campo, senza errori.
+  await page.evaluate(() => navigator.clipboard.writeText(""));
+  await foglio.getByRole("button", { name: "Incolla e salva" }).click();
+  await expect(foglio.getByLabel("Link o testo")).toBeFocused();
+  await expect(foglio.getByRole("alert")).toHaveCount(0);
+  // Con un link negli appunti salva subito e apre la scheda.
+  await page.evaluate((u) => navigator.clipboard.writeText(u), `${FIX}/ricetta`);
+  await foglio.getByRole("button", { name: "Incolla e salva" }).click();
+  await expect(page).toHaveURL(/\/elemento\//);
+  await expect(page.getByText("Salvato nell'archivio")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Salva" })).toHaveCount(0);
 });
 
 test("manifest PWA e icone", async ({ request }) => {
@@ -512,14 +537,7 @@ test("manifest PWA e icone", async ({ request }) => {
 test("Archivio a box: una scatola per categoria, dentro le copertine; Vista passa a lista", async ({ page }) => {
   await addLink(page, `${FIX}/ricetta`);
   await expect(page.getByText("Analizzato", { exact: true })).toBeVisible();
-  await page.goto("/aggiungi");
-  await page.getByRole("tab", { name: "Nota" }).click();
-  await apriAltri(page);
-  await page.getByLabel(/^Titolo/).fill("Idea regalo per Giulia");
-  await page.getByLabel("Testo").fill("Lampada da lettura in ottone");
-  await page.getByRole("textbox", { name: "Categorie" }).fill("Acquisti");
-  await page.getByRole("textbox", { name: "Categorie" }).press("Enter");
-  await page.getByRole("button", { name: "Salva", exact: true }).click();
+  await addNota(page, "Lampada da lettura in ottone", { titolo: "Idea regalo per Giulia", categorie: ["Acquisti"] });
   await expect(page).toHaveURL(/\/elemento\//);
 
   // Di partenza: box, uno per categoria, con il numero dei contenuti.
@@ -1019,43 +1037,37 @@ test("chat: tirando la pagina verso il basso in cima (rimbalzo di iPhone) il cam
 
 test("chat: il + è nella barra in basso come nelle altre schermate (non accanto al campo); un file si salva subito", async ({ page }) => {
   await page.goto("/");
-  const piu = page.locator(".barra-piu").getByRole("button", { name: "Aggiungi foto, video o file" });
+  const piu = page.locator(".barra-piu").getByRole("button", { name: "Salva qualcosa" });
   await expect(piu).toBeVisible();
-  await expect(page.locator(".chat-composer").getByRole("button", { name: "Aggiungi foto, video o file" })).toHaveCount(0);
+  await expect(page.locator(".chat-composer").getByRole("button", { name: "Salva qualcosa" })).toHaveCount(0);
   await piu.click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Foto, video o file", "Link o note"]);
-  // Un tocco fuori (anche sopra la barra) chiude il menu senza attivare quello che sta sotto.
-  const arch = await page.getByRole("link", { name: "Archivio", exact: true }).boundingBox();
-  await page.mouse.click(arch.x + arch.width / 2, arch.y + arch.height / 2);
-  await expect(page.getByRole("menu")).toHaveCount(0);
+  // Un tocco fuori chiude il foglio senza attivare quello che sta sotto.
+  await expect(page.getByRole("dialog", { name: "Salva" })).toBeVisible();
+  await page.mouse.click(200, 60);
+  await expect(page.getByRole("dialog", { name: "Salva" })).toHaveCount(0);
   await expect(page).toHaveURL(/\/$/);
   // Foto: si sceglie dal telefono e finisce nell'archivio.
   await piu.click();
-  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("menuitem", { name: "Foto, video o file" }).click()]);
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("dialog", { name: "Salva" }).getByRole("button", { name: "Foto, video o file" }).click()]);
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
   await chooser.setFiles({ name: "schermata.png", mimeType: "image/png", buffer: png });
   await page.getByRole("button", { name: /^Salva \d+ (foto|file)$/ }).click();
   await expect(page.getByText("Salvato nell'archivio")).toBeVisible();
   // Anche un video, dallo stesso pulsante.
   await piu.click();
-  const [chooser2] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("menuitem", { name: "Foto, video o file" }).click()]);
+  const [chooser2] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("dialog", { name: "Salva" }).getByRole("button", { name: "Foto, video o file" }).click()]);
   await chooser2.setFiles({ name: "clip.mp4", mimeType: "video/mp4", buffer: Buffer.from("00000018667479706d703432", "hex") });
   await page.getByRole("button", { name: /^Salva \d+ (foto|file)$/ }).click();
   await expect(page.getByText("Salvato nell'archivio").first()).toBeVisible();
   await page.getByRole("link", { name: "Archivio", exact: true }).click();
   await expect(page.getByText("schermata.png").first()).toBeVisible();
   await expect(page.getByText("clip.mp4").first()).toBeVisible();
-  // Link porta alla pagina Aggiungi.
-  await page.goto("/");
-  await piu.click();
-  await page.getByRole("menuitem", { name: "Link" }).click();
-  await expect(page).toHaveURL(/\/aggiungi$/);
 });
 
 test("Archivio a box: il box Foto e video mostra la foto salvata", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Aggiungi foto, video o file" }).click();
-  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("menuitem", { name: "Foto, video o file" }).click()]);
+  await page.getByRole("button", { name: "Salva qualcosa" }).click();
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("dialog", { name: "Salva" }).getByRole("button", { name: "Foto, video o file" }).click()]);
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
   await chooser.setFiles({ name: "vestito.png", mimeType: "image/png", buffer: png });
   await page.getByRole("button", { name: /^Salva \d+ (foto|file)$/ }).click();
@@ -1070,8 +1082,8 @@ test("Archivio a box: il box Foto e video mostra la foto salvata", async ({ page
 
 test("Archivio a box: i box fissi Foto e video e File hanno le stesse dimensioni di Ristoranti", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Aggiungi foto, video o file" }).click();
-  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("menuitem", { name: "Foto, video o file" }).click()]);
+  await page.getByRole("button", { name: "Salva qualcosa" }).click();
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("dialog", { name: "Salva" }).getByRole("button", { name: "Foto, video o file" }).click()]);
   await chooser.setFiles({ name: "nota.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF") });
   await page.getByRole("button", { name: /^Salva \d+ (foto|file)$/ }).click();
   await expect(page.getByText("Salvato nell'archivio")).toBeVisible();
@@ -1091,12 +1103,7 @@ test("Archivio a box: i box fissi Foto e video e File hanno le stesse dimensioni
 });
 
 test("lista: lo swipe su una riga scopre Elimina, con Annulla", async ({ page }) => {
-  await page.goto("/aggiungi");
-  await page.getByRole("tab", { name: "Nota" }).click();
-  await apriAltri(page);
-  await page.getByLabel(/^Titolo/).fill("Prova da togliere");
-  await page.getByLabel("Testo").fill("Testo di prova");
-  await page.getByRole("button", { name: "Salva", exact: true }).click();
+  await addNota(page, "Testo di prova", { titolo: "Prova da togliere" });
   await expect(page).toHaveURL(/\/elemento\//);
   await page.goto("/archivio");
   const riga = page.getByRole("link", { name: /Prova da togliere/ }).first();
@@ -1199,13 +1206,6 @@ test("tocco e barra: i numerini delle fonti si toccano anche a 20 px dal centro;
   await expect(barra.getByRole("link", { name: "Archivio" })).toHaveAttribute("aria-current", "page");
 });
 
-test("Aggiungi: i pulsanti non sono attaccati al titolo", async ({ page }) => {
-  await page.goto("/aggiungi");
-  const h = await page.getByRole("heading", { name: "Aggiungi", level: 1 }).boundingBox();
-  const t = await page.getByRole("tab", { name: "Link" }).boundingBox();
-  expect(t.y - (h.y + h.height)).toBeGreaterThanOrEqual(20);
-});
-
 test("chat: salendo compare la freccetta per tornare in basso", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await addLink(page, `${FIX}/ricetta`);
@@ -1276,19 +1276,19 @@ test("chat: i link nella risposta sono sottolineati e cliccabili, anche senza ht
   await expect(page.getByRole("link", { name: "https://example.com/guida" })).toHaveAttribute("href", "https://example.com/guida");
 });
 
-test("Aggiungi: più link incollati insieme, ognuno salvato a parte e i doppioni saltati", async ({ page }) => {
+test("Salva: più link incollati insieme, ognuno salvato a parte e i doppioni saltati", async ({ page }) => {
   await addLink(page, `${FIX}/ricetta`);
   await expect(page.getByText("Analizzato", { exact: true })).toBeVisible();
-  await page.goto("/aggiungi");
-  await page.getByLabel("Link", { exact: true }).fill(`Ricetta ${FIX}/ricetta\n${FIX}/trastevere\n${FIX}/trastevere/`);
-  await expect(page.getByText("2 link", { exact: false })).toBeVisible();
-  await page.getByRole("button", { name: "Salva", exact: true }).click();
+  let foglio = await apriSalva(page);
+  await foglio.getByLabel("Link o testo").fill(`Ricetta ${FIX}/ricetta\n${FIX}/trastevere\n${FIX}/trastevere/`);
+  await expect(foglio.getByText("2 link", { exact: false })).toBeVisible();
+  await foglio.getByRole("button", { name: "Salva", exact: true }).click();
   await expect(page).toHaveURL(/\/archivio/);
   await expect(page.getByText("1 link salvato, 1 già presente")).toBeVisible();
   // Con un solo link, Invio salva come prima.
-  await page.goto("/aggiungi");
-  await page.getByLabel("Link", { exact: true }).fill(`${FIX}/ricetta?x=1`);
-  await page.getByLabel("Link", { exact: true }).press("Enter");
+  foglio = await apriSalva(page);
+  await foglio.getByLabel("Link o testo").fill(`${FIX}/ricetta?x=1`);
+  await foglio.getByLabel("Link o testo").press("Enter");
   await expect(page).toHaveURL(/\/elemento\//);
 });
 
@@ -1311,8 +1311,8 @@ test("chat: incollando un file nel campo compare l'anteprima, e solo con Salva v
 test("più foto insieme: anteprima, si toglie una, si salvano le altre e restano dopo la riapertura", async ({ page }) => {
   await page.goto("/");
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
-  await page.getByRole("button", { name: "Aggiungi foto, video o file" }).click();
-  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("menuitem", { name: "Foto, video o file" }).click()]);
+  await page.getByRole("button", { name: "Salva qualcosa" }).click();
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("dialog", { name: "Salva" }).getByRole("button", { name: "Foto, video o file" }).click()]);
   await chooser.setFiles([
     { name: "uno.png", mimeType: "image/png", buffer: png },
     { name: "due.png", mimeType: "image/png", buffer: Buffer.concat([png, Buffer.from(" ")]) },
@@ -1336,7 +1336,7 @@ test("più foto insieme: anteprima, si toglie una, si salvano le altre e restano
 test("foto: lo swipe passa alla foto successiva/precedente; eliminandone una si passa alla successiva e Annulla la riapre", async ({ page }) => {
   await page.goto("/");
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
-  await page.getByLabel("Scegli foto, video o file").setInputFiles(
+  await (await apriSalva(page)).getByLabel("Scegli foto, video o file").setInputFiles(
     ["uno", "due", "tre"].map((n, i) => ({ name: `${n}.png`, mimeType: "image/png", buffer: Buffer.concat([png, Buffer.from(" ".repeat(i))]) })),
   );
   await page.getByRole("dialog", { name: "Anteprima prima di salvare" }).getByRole("button", { name: "Salva 3 foto" }).click();
@@ -1441,7 +1441,7 @@ test("foto: lo swipe passa alla foto successiva/precedente; eliminandone una si 
 test("anteprima: un file non ammesso resta per riprovare, l'altro è salvato", async ({ page }) => {
   await page.goto("/");
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
-  await page.getByLabel("Scegli foto, video o file").setInputFiles([
+  await (await apriSalva(page)).getByLabel("Scegli foto, video o file").setInputFiles([
     { name: "ok.png", mimeType: "image/png", buffer: png },
     { name: "virus.exe", mimeType: "application/x-msdownload", buffer: Buffer.from("MZ") },
   ]);
@@ -1459,12 +1459,7 @@ test("note: il pulsante copia mette negli appunti solo il testo della propria no
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const testi = ["Prima nota breve", "Seconda nota\n\nCon più paragrafi, emoji 🍝 e caratteri speciali: <b>&\"'</b>\n\n\nFine."];
   for (const [i, t] of testi.entries()) {
-    await page.goto("/aggiungi");
-    await page.getByRole("tab", { name: "Nota" }).click();
-    await apriAltri(page);
-    await page.getByLabel(/^Titolo/).fill(`Titolo ${i}`);
-    await page.getByLabel("Testo").fill(t);
-    await page.getByRole("button", { name: "Salva", exact: true }).click();
+    await addNota(page, t, { titolo: `Titolo ${i}` });
     await expect(page).toHaveURL(/\/elemento\//);
   }
   await page.goto("/archivio");
@@ -1487,12 +1482,7 @@ test("note: se la copia non riesce lo dice e non dichiara di aver copiato", asyn
     Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("negato")) }, configurable: true });
     document.execCommand = () => false;
   });
-  await page.goto("/aggiungi");
-  await page.getByRole("tab", { name: "Nota" }).click();
-  await apriAltri(page);
-  await page.getByLabel(/^Titolo/).fill("Nota rifiutata");
-  await page.getByLabel("Testo").fill("contenuto");
-  await page.getByRole("button", { name: "Salva", exact: true }).click();
+  await addNota(page, "contenuto", { titolo: "Nota rifiutata" });
   await expect(page).toHaveURL(/\/elemento\//);
   await page.getByRole("button", { name: "Copia nota" }).click();
   await expect(page.getByText("Copia non riuscita")).toBeVisible();
@@ -1515,14 +1505,7 @@ test("condivisione di più file: lo script del service worker è servito", async
 });
 
 test("box File e note: le note stanno con i file, niente pulsante Nuova nota; data a destra e copia in basso con i tag", async ({ page }) => {
-  await page.goto("/aggiungi");
-  await page.getByRole("tab", { name: "Nota" }).click();
-  await apriAltri(page);
-  await page.getByLabel(/^Titolo/).fill("Idea per il weekend");
-  await page.getByLabel("Testo").fill("Gita al lago");
-  await page.getByRole("textbox", { name: "Categorie" }).fill("Tempo libero");
-  await page.getByRole("textbox", { name: "Categorie" }).press("Enter");
-  await page.getByRole("button", { name: "Salva", exact: true }).click();
+  await addNota(page, "Gita al lago", { titolo: "Idea per il weekend", categorie: ["Tempo libero"] });
   await expect(page).toHaveURL(/\/elemento\//);
   await page.goto("/archivio");
   await vista(page, "box");
@@ -1547,12 +1530,7 @@ test("box File e note: le note stanno con i file, niente pulsante Nuova nota; da
 test("scheda nota: copia a destra sulla riga di Nota; 'Nota copiata ✓' resta 20 secondi mentre l'icona resta quella di copia", async ({ page, context }) => {
   test.setTimeout(60_000);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("/aggiungi");
-  await page.getByRole("tab", { name: "Nota" }).click();
-  await apriAltri(page);
-  await page.getByLabel(/^Titolo/).fill("Nota lunga");
-  await page.getByLabel("Testo").fill("contenuto da copiare");
-  await page.getByRole("button", { name: "Salva", exact: true }).click();
+  await addNota(page, "contenuto da copiare", { titolo: "Nota lunga" });
   await expect(page).toHaveURL(/\/elemento\//);
   const titolo = await page.getByText("La tua nota", { exact: true }).boundingBox();
   const btn = page.getByRole("button", { name: "Copia nota" });
@@ -1584,15 +1562,10 @@ test("campo di ricerca: la X di cancellazione è nera e spessa", async ({ page }
 });
 
 test("preferiti: stellina su scheda e riga, niente box Preferiti nell'Archivio; + nella barra in ogni schermata, barra al centro", async ({ page }) => {
-  await page.goto("/aggiungi");
-  await page.getByRole("tab", { name: "Nota" }).click();
-  await apriAltri(page);
-  await page.getByLabel(/^Titolo/).fill("Idea preferita");
-  await page.getByLabel("Testo").fill("Da ritrovare");
-  await page.getByRole("button", { name: "Salva", exact: true }).click();
+  await addNota(page, "Da ritrovare", { titolo: "Idea preferita" });
   await expect(page).toHaveURL(/\/elemento\//);
   // Nella scheda: il + è nella barra, a destra; la barra resta al centro.
-  const piu = page.getByRole("button", { name: "Aggiungi foto, video o file" });
+  const piu = page.getByRole("button", { name: "Salva qualcosa" });
   await expect(piu).toBeVisible();
   const nav = await page.getByRole("navigation", { name: "Navigazione principale" }).boundingBox();
   const vw = page.viewportSize().width;
@@ -1614,26 +1587,20 @@ test("preferiti: stellina su scheda e riga, niente box Preferiti nell'Archivio; 
   await expect(page.getByText("Idea preferita")).toBeVisible();
 });
 
-test("Aggiungi veloce: Salva sotto il campo, non fisso; basta incollare il testo e salvare, senza titolo né categorie", async ({ page }) => {
-  await page.goto("/aggiungi");
-  const salva = page.getByRole("button", { name: "Salva", exact: true });
-  expect(await salva.evaluate((el) => { for (let n = el; n; n = n.parentElement) if (window.getComputedStyle(n).position === "sticky" || window.getComputedStyle(n).position === "fixed") return true; return false; })).toBe(false);
-  // Titolo, categorie e tag stanno in un riquadro chiuso.
-  await expect(page.getByLabel(/^Titolo/)).toBeHidden();
-  const campo = await page.getByLabel("Link", { exact: true }).boundingBox();
+test("Salva veloce: Salva sotto il campo; basta scrivere il testo e salvare, senza titolo né categorie", async ({ page }) => {
+  await page.goto("/");
+  const foglio = await apriSalva(page);
+  const salva = foglio.getByRole("button", { name: "Salva", exact: true });
+  await foglio.getByLabel("Link o testo").fill("Idea veloce da ritrovare");
+  const campo = await foglio.getByLabel("Link o testo").boundingBox();
   expect((await salva.boundingBox()).y - campo.y).toBeLessThan(220);
-  await page.getByRole("tab", { name: "Nota" }).click();
-  await page.getByLabel("Testo").fill("Idea veloce da ritrovare");
   await salva.click();
   await expect(page).toHaveURL(/\/elemento\//);
   await expect(page.getByText("Idea veloce da ritrovare").first()).toBeVisible();
 });
 
 test("Archivio: Preferiti non è tra le categorie ma nei Filtri, con 'Ordina per' (predefinito: più recenti)", async ({ page }) => {
-  await page.goto("/aggiungi");
-  await page.getByRole("tab", { name: "Nota" }).click();
-  await page.getByLabel("Testo").fill("Nota con stella");
-  await page.getByRole("button", { name: "Salva", exact: true }).click();
+  await addNota(page, "Nota con stella");
   await expect(page).toHaveURL(/\/elemento\//);
   await page.getByRole("button", { name: "Aggiungi ai preferiti" }).click();
   await expect(page.getByText("Aggiunto ai preferiti")).toBeVisible();
@@ -1792,7 +1759,7 @@ test("chat: i numeri di telefono nella risposta sono sottolineati e si chiamano 
 
 test("backup completo: uno zip con i contenuti, la chat e i file caricati", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel("Scegli foto, video o file").setInputFiles({ name: "appunti.md", mimeType: "text/markdown", buffer: Buffer.from("# Docker\nComando utile: docker compose up -d") });
+  await (await apriSalva(page)).getByLabel("Scegli foto, video o file").setInputFiles({ name: "appunti.md", mimeType: "text/markdown", buffer: Buffer.from("# Docker\nComando utile: docker compose up -d") });
   await page.getByRole("button", { name: /^Salva \d+ (foto|file)$/ }).click();
   await expect(page.getByText("Salvato nell'archivio")).toBeVisible();
   await page.goto("/impostazioni");

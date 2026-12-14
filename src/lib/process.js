@@ -18,8 +18,17 @@ export { aiPayload, extractionPatch };
 // "assegnati dall'AI" se c'era, senza toccare categorie e tag.
 // current(): l'elemento com'è ora (può essere cambiato durante la chiamata
 // all'AI); null se è stato eliminato, e allora non si scrive nulla.
-export async function classifyItem(item, { store, categories, apply = false, keepApplied = false, current }) {
+export async function classifyItem(item, { store, categories, apply = false, keepApplied = false, current, latest }) {
   const r = await api.classify(aiPayload(item), categories);
+  // Appena salvato, l'utente può aver già cambiato titolo, categorie o tag
+  // dalla scheda: il risultato si unisce alla versione più recente, senza
+  // cancellare le sue scelte (il suo titolo resta davanti a quello dell'AI).
+  if (latest) {
+    const now = latest();
+    if (!now) return null;
+    const manuale = Boolean(now.title) && (now.title ?? null) !== (item.title ?? null);
+    item = manuale ? { ...now, ai: { ...(now.ai || {}), titolo_manuale: true } } : now;
+  }
   if (current) {
     const sent = item;
     item = current();
@@ -98,7 +107,7 @@ export async function waitForServer(id, { store, onUpdate, everyMs = 4000, maxMs
 
 // apply=false (riletture automatiche di elementi che hanno già una scheda):
 // categorie e tag dell'AI restano proposte, quelli dell'utente non cambiano.
-export async function processItem(item, { store, onUpdate, ai, categories = [], apply = true, wait = waitForServer }) {
+export async function processItem(item, { store, onUpdate, ai, categories = [], apply = true, wait = waitForServer, latest }) {
   let cur = item;
   // Immagini e PDF senza testo: con l'AI e l'archivio sincronizzato li legge il server.
   const file = ai && store.mode === "sync" ? unreadFile(item) : null;
@@ -140,7 +149,7 @@ export async function processItem(item, { store, onUpdate, ai, categories = [], 
   }
   if (ai && hasContent(cur)) {
     try {
-      cur = await classifyItem(cur, { store, categories, apply, keepApplied: true });
+      cur = await classifyItem(cur, { store, categories, apply, keepApplied: true, latest });
       onUpdate(cur);
     } catch {
       /* le proposte AI sono facoltative: l'elemento resta valido senza */
