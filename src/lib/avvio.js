@@ -13,3 +13,17 @@ export function seguiAvvio(f) {
   ascolta.add(f);
   return () => ascolta.delete(f);
 }
+
+// Animazione completa solo alla prima apertura del giorno; le altre volte
+// l'avvio è breve (il cervello già composto, poi sfuma). Il giorno dell'ultima
+// animazione completa sta nel telefono; senza memoria si fa quella completa.
+const AVVIO_KEY = "sb-avvio-giorno";
+export function avvioCompleto(storage, oggi) {
+  try {
+    if (storage?.getItem(AVVIO_KEY) === oggi) return false;
+    storage?.setItem(AVVIO_KEY, oggi);
+  } catch {
+    /* memoria non disponibile: animazione completa */
+  }
+  return true;
+}
