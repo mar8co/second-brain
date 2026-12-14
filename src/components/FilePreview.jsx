@@ -85,12 +85,12 @@ export default function FilePreview({ initial, archive, toast, onClose }) {
                   aria-label={`Togli ${f.name}`}
                   disabled={saving}
                   onClick={() => setFiles((cur) => cur.filter((x) => x !== f))}
-                  className="absolute -right-1 -top-1 grid h-7 w-7 place-items-center rounded-full border-[1.5px] border-[#ea4d31] bg-white text-[#ea4d31]"
+                  className="tocco absolute -right-1 -top-1 grid h-7 w-7 place-items-center rounded-full border-[1.5px] border-[#ea4d31] bg-white text-[#ea4d31]"
                 >
                   <X className="h-4 w-4" strokeWidth={3} aria-hidden="true" />
                 </button>
-                <p className="mt-1 truncate text-[0.7rem] font-semibold">{f.name}</p>
-                {errors[f.name] && <p className="text-[0.7rem] font-bold text-[#e02a0d]">{errors[f.name]}</p>}
+                <p className="mt-1 truncate text-[0.75rem] font-semibold">{f.name}</p>
+                {errors[f.name] && <p className="text-[0.75rem] font-bold text-[#e02a0d]">{errors[f.name]}</p>}
               </li>
             ))}
           </ul>

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { flushSync } from "react-dom";
 import AddMenu from "./AddMenu.jsx";
 
@@ -35,20 +36,26 @@ const TABS = [
 // Pillola nera flottante al centro con la scheda attiva accesa in chiaro (solo parole);
 // a destra, in ogni schermata, il tondo + per aggiungere foto, file, link o note.
 export function BottomNav({ path, navigate, archive, toast }) {
-  const chat = path === "/" || path === "/chiedi";
+  const suChat = path === "/" || path === "/chiedi";
+  // Scheda da cui si è partiti: aprendo una fonte dalla Chat resta accesa Chat,
+  // aprendo un contenuto dall'Archivio resta accesa Archivio.
+  const [partenza, setPartenza] = useState("archivio");
+  const ora = suChat ? "chat" : path === "/archivio" ? "archivio" : partenza;
+  if (ora !== partenza) setPartenza(ora);
+  const chat = ora === "chat";
   return (
     <div className="barra-in-basso bottom-nav">
       <span aria-hidden="true" />
       <nav aria-label="Navigazione principale" className="schede">
         {TABS.map(([to, label]) => {
-          const active = to === "/" ? chat : !chat; // le pagine interne restano su Archivio
+          const active = to === "/" ? chat : !chat; // le pagine interne restano sulla scheda di partenza
           return (
             <a
               key={to}
               href={to}
               onClick={(e) => {
                 e.preventDefault();
-                if (active) return;
+                if (active && (to === "/" ? suChat : path === to)) return;
                 cambiaScheda(() => navigate(to), to === "/" ? "indietro" : "avanti");
               }}
               aria-current={active ? "page" : undefined}

@@ -439,7 +439,7 @@ function plainAnswer(text) {
 // Icona "copia" in alto a destra di un messaggio (il contenitore è relative).
 function CopyIcon({ label, onClick, className = "" }) {
   return (
-    <button type="button" aria-label={label} onClick={onClick} className={`absolute right-1 top-1 grid h-8 w-8 place-items-center ${className}`}>
+    <button type="button" aria-label={label} onClick={onClick} className={`tocco absolute right-1 top-1 grid h-8 w-8 place-items-center ${className}`}>
       <Copy className="h-4 w-4" strokeWidth={2.4} aria-hidden="true" />
     </button>
   );
@@ -450,7 +450,7 @@ function CopyIcon({ label, onClick, className = "" }) {
 // Orario del messaggio: solo da vedere. Il testo sta in un attributo mostrato
 // col CSS (::before), quindi non si seleziona e non finisce mai nel testo copiato.
 function Ora({ iso, className = "" }) {
-  return <time aria-label={timeOf(iso)} dateTime={iso} data-ora={timeOf(iso)} className={`num block text-right text-[11px] font-medium leading-none before:content-[attr(data-ora)] [-webkit-user-select:none] [user-select:none] [-webkit-touch-callout:none] ${className}`} />;
+  return <time aria-label={timeOf(iso)} dateTime={iso} data-ora={timeOf(iso)} className={`num block text-right text-[12px] font-medium leading-none before:content-[attr(data-ora)] [-webkit-user-select:none] [user-select:none] [-webkit-touch-callout:none] ${className}`} />;
 }
 
 function QaBubbles({ msg, byId, archiveOk, onOpen, onCopy }) {
@@ -589,7 +589,7 @@ function Inline({ text, count, onCite }) {
             <button
               key={n}
               type="button"
-              className="num ml-[2px] inline-flex h-4 min-w-4 items-center justify-center rounded-full border-[1.5px] border-[#0a0a0a] bg-white px-[3px] align-[0.3em] text-[10px] font-extrabold leading-none text-[#0a0a0a] [-webkit-user-select:none] [user-select:none]"
+              className="tocco num ml-[2px] inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-[1.5px] border-[#0a0a0a] bg-white px-[3px] align-[0.3em] text-[12px] font-extrabold leading-none text-[#0a0a0a] [-webkit-user-select:none] [user-select:none]"
               aria-label={`Fonte ${n}`}
               onClick={() => onCite(n)}
             >
@@ -655,7 +655,7 @@ function Sources({ sources, archiveOk, onOpen }) {
             <li key={sid} className="flex gap-3 py-3">
               <span className="relative shrink-0 self-start">
                 {item ? <Thumb item={item} size="h-12 w-12" /> : <span className="block h-12 w-12 rounded-xl bg-[rgb(10_10_10/0.08)]" />}
-                <span className="num absolute -left-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full border-[1.5px] border-[#0a0a0a] bg-white px-[3px] text-[10px] font-extrabold leading-none text-[#0a0a0a]">{i + 1}</span>
+                <span className="num absolute -left-1 -top-1 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-[1.5px] border-[#0a0a0a] bg-white px-[3px] text-[12px] font-extrabold leading-none text-[#0a0a0a]">{i + 1}</span>
               </span>
               {item ? (
                 <div className="min-w-0 flex-1">
