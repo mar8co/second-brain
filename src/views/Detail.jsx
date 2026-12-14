@@ -3,6 +3,7 @@
 // "Dettagli", chiuso. Modifica ed Elimina sotto il riepilogo. Aperta da un box
 // o dalla lista, lo swipe passa alla scheda vicina: la scheda segue il dito e
 // la vicina entra di lato, già pronta.
+import { messaggioStato } from "../lib/stato.js";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { CopyNote } from "../components/ItemCard.jsx";
 import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
@@ -236,7 +237,7 @@ function Scheda({ item, store, ai, archive, back, toast, pos, tot, hasPrev, hasN
               </button>
             ))}
         </span>
-        {problem && <p className="order-last basis-full font-medium leading-snug">{item.status_detail || status.hint}</p>}
+        {problem && <p className="order-last basis-full font-medium leading-snug">{messaggioStato(item.status_detail) || status.hint}</p>}
         {reprocessable && (problem || stale) && (
           <button type="button" className="link" disabled={!!busy} onClick={() => run("reprocess", () => archive.reprocess(item))}>
             {busy === "reprocess" ? "Rianalizzo…" : "Rianalizza"}

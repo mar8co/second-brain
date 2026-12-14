@@ -159,7 +159,9 @@ async function withAi({ item, patch, known, env, fetchImpl, deadline, apply = tr
         patch.tags = cleanList([...(cur.tags || []), ...r.tags]).map((t) => t.toLowerCase());
       }
     } catch (e) {
-      patch.status_detail = [cur.status_detail, `AI non disponibile: ${e.message}`].filter(Boolean).join(" ");
+      // Il messaggio del servizio AI va nei log; sulla scheda una frase semplice.
+      console.warn("[share] AI non disponibile:", e.message);
+      patch.status_detail = [cur.status_detail, "AI non disponibile: il riepilogo non è stato fatto."].filter(Boolean).join(" ");
     }
   }
   return patch;

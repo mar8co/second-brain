@@ -165,7 +165,8 @@ export async function safeFetch(rawUrl, opts = {}) {
         });
       } catch (e) {
         if (ctrl.signal.aborted) throw new FetchError("timeout", "Il sito non ha risposto in tempo.");
-        throw new FetchError("network", `Impossibile raggiungere il sito (${e.cause?.code || e.message}).`);
+        console.warn("[net] sito non raggiungibile:", e.cause?.code || e.message);
+        throw new FetchError("network", "Impossibile raggiungere il sito.");
       }
       if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
         if (i >= maxRedirects) throw new FetchError("redirects", "Troppi reindirizzamenti.");

@@ -204,9 +204,6 @@ export default function Add({ archive, query, navigate, back, toast }) {
                   placeholder="Perché lo salvi? Es. “ricetta pasta al limone da provare”"
                   maxLength={20000}
                 />
-                {/instagram/i.test(cleanUrl || "") && (
-                  <p className="micro mt-1.5 text-[0.8rem]">Instagram di solito non permette di leggere il contenuto senza accesso: una nota ti aiuterà a ritrovarlo.</p>
-                )}
               </div>
             )}
 

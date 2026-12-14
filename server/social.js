@@ -111,7 +111,9 @@ async function runActor({ env, platform, url, fetchImpl, timeoutSec }) {
   if (!item) {
     const bad = items[0] || {};
     const why = [bad.errorDescription || (typeof bad.error === "string" ? bad.error : ""), bad.errorCode].filter(Boolean).join(", ");
-    throw new SocialError(`Post non leggibile: privato, rimosso o non disponibile.${why ? ` (${String(why).slice(0, 120)})` : ""}`);
+    // Il motivo tecnico del servizio (spesso in inglese) va nei log, non sulla scheda.
+    if (why) console.warn("[social] post non leggibile:", String(why).slice(0, 200));
+    throw new SocialError("Post non leggibile: privato, rimosso o non disponibile.");
   }
   return item;
 }
