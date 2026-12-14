@@ -417,6 +417,10 @@ html.senza-rimbalzo, html.senza-rimbalzo body { overscroll-behavior-y: none; }
 .avvio.esce .avvio-nome { opacity: 0; transition: opacity 0.25s ease; }
 .avvio-lento { margin-top: 10px; font-size: 0.85rem; font-weight: 600; opacity: 0; transition: opacity 0.6s ease; }
 .avvio-lento.vedi { opacity: 0.55; }
+/* Avvio breve (non la prima apertura del giorno): niente composizione. */
+.avvio.breve, .avvio.breve .avvio-cervello { transition-duration: 0.25s; }
+.avvio.breve .avvio-lobo, .avvio.breve .avvio-nome span, .avvio.breve .avvio-respira { animation: none; }
+.avvio.breve .avvio-piega { animation: none; stroke-dashoffset: 0; }
 @keyframes avvioLobo { from { transform: scale(0); } }
 @keyframes avvioPiega { to { stroke-dashoffset: 0; } }
 @keyframes avvioRespira { 50% { transform: scale(0.955); } }

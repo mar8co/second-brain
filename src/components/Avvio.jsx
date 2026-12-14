@@ -2,11 +2,17 @@
 // pieghe che si disegnano), poi sale "second-brain". Finché si carica il
 // cervello respira; a caricamento finito tutto si allarga e sfuma.
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { avvioTenuto, seguiAvvio } from "../lib/avvio.js";
+import { avvioCompleto, avvioTenuto, seguiAvvio } from "../lib/avvio.js";
 
-// Nei test automatici non si aspetta l'animazione.
-const MINIMO = typeof navigator !== "undefined" && navigator.webdriver ? 0 : 1250;
-const USCITA = 450;
+const oggi = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+};
+const COMPLETO = typeof window !== "undefined" ? avvioCompleto(window.localStorage, oggi()) : true;
+// Nei test automatici non si aspetta l'animazione. Animazione completa alla
+// prima apertura del giorno, altrimenti breve (finché i dati non arrivano resta).
+const MINIMO = typeof navigator !== "undefined" && navigator.webdriver ? 0 : COMPLETO ? 1250 : 300;
+const USCITA = COMPLETO ? 450 : 250;
 const t0 = typeof performance !== "undefined" ? performance.now() : 0;
 
 // Stessa forma di public/icon.svg; l'ordine dà il ritmo con cui spuntano i lobi.
@@ -39,7 +45,7 @@ export default function Avvio() {
   }, [fase]);
   if (fase === "finito") return null;
   return (
-    <div className={`avvio ${fase === "esce" ? "esce" : ""}`} role="status" aria-label="Carico la tua memoria…">
+    <div className={`avvio ${COMPLETO ? "" : "breve"} ${fase === "esce" ? "esce" : ""}`} role="status" aria-label="Carico la tua memoria…">
       <div className="avvio-centro">
         <svg viewBox="80 80 352 352" className="avvio-cervello" aria-hidden="true">
           <g className="avvio-respira">
