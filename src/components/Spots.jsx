@@ -403,7 +403,8 @@ function readCal() {
   }
 }
 
-function EventRows({ events, onOpen, onDelete }) {
+// Eventi già aggiunti al calendario da questo telefono, e l'azione per aggiungerne uno.
+function useCalendario() {
   const [inCal, setInCal] = useState(readCal);
   const addToCal = (e) => {
     downloadIcs([e], "second-brain.ics");
@@ -415,6 +416,53 @@ function EventRows({ events, onOpen, onDelete }) {
       // Senza memoria del telefono il segno vale solo finché la pagina è aperta.
     }
   };
+  return { inCal, addToCal };
+}
+
+function BottoneCalendario({ evento, aggiunto, onAdd }) {
+  return (
+    <button
+      type="button"
+      disabled={aggiunto}
+      className={`pillola mt-2 !min-h-[34px] !px-3 !text-[0.8rem] ${aggiunto ? "!bg-[#e4e2dc] !text-[#8a8780] !border-[#e4e2dc]" : ""}`}
+      onClick={(ev) => {
+        ev.stopPropagation();
+        onAdd(evento);
+      }}
+    >
+      {aggiunto ? <Check className="h-4 w-4" strokeWidth={2.6} aria-hidden="true" /> : <CalendarPlus className="h-4 w-4" strokeWidth={2.6} aria-hidden="true" />}
+      {aggiunto ? "Aggiunto al calendario" : "Aggiungi al calendario"}
+    </button>
+  );
+}
+
+// Gli eventi di un contenuto, nella sua scheda: data grande, nome, luogo e
+// "Aggiungi al calendario" (non per quelli già passati).
+export function EventiDelContenuto({ events }) {
+  const { inCal, addToCal } = useCalendario();
+  const tutti = [...events.upcoming.map((e) => [e, false]), ...events.undated.map((e) => [e, false]), ...events.past.map((e) => [e, true])];
+  if (!tutti.length) return null;
+  return (
+    <ul className="mt-4 space-y-2" aria-label="Eventi">
+      {tutti.map(([e, passato]) => (
+        <li key={e.key} data-evento className={`flex gap-3 rounded-2xl border-[1.5px] border-inchiostro p-3 ${passato ? "opacity-50" : ""}`}>
+          <div className="w-[4.2rem] shrink-0 text-center">
+            <b className="num block text-[0.95rem] font-extrabold leading-tight">{e.date ? formatEventDate(e.date, e.end_date) : "Data non indicata"}</b>
+            {passato && <span className="micro block font-bold">passato</span>}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className={NAME}>{e.name}</p>
+            {e.place && <MapsLink name={e.name} where={e.place} plain />}
+            {e.date && !passato && <BottoneCalendario evento={e} aggiunto={inCal.has(e.key)} onAdd={addToCal} />}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function EventRows({ events, onOpen, onDelete, passati = false }) {
+  const { inCal, addToCal } = useCalendario();
   return (
     <ul className="mt-3.5 space-y-3">
       {events.map((e) => {
@@ -434,17 +482,8 @@ function EventRows({ events, onOpen, onDelete }) {
               <p className={NAME}>{e.name}</p>
               <SourceLinks items={e.items} onOpen={onOpen} />
               {e.place && <MapsLink name={e.name} where={e.place} plain />}
-              {e.date && (
-                <button
-                  type="button"
-                  disabled={aggiunto}
-                  className={`pillola mt-2 !min-h-[34px] !px-3 !text-[0.8rem] ${aggiunto ? "!bg-[#e4e2dc] !text-[#8a8780] !border-[#e4e2dc]" : ""}`}
-                  onClick={() => addToCal(e)}
-                >
-                  {aggiunto ? <Check className="h-4 w-4" strokeWidth={2.6} aria-hidden="true" /> : <CalendarPlus className="h-4 w-4" strokeWidth={2.6} aria-hidden="true" />}
-                  {aggiunto ? "Aggiunto al calendario" : "Aggiungi al calendario"}
-                </button>
-              )}
+              {/* Agli eventi passati non serve il calendario. */}
+              {e.date && !passati && <BottoneCalendario evento={e} aggiunto={aggiunto} onAdd={addToCal} />}
             </div>
             {cover && (cover.image_url || cover.file_path) && (
               <div className="shrink-0 self-center py-3 pl-2 pr-3">
@@ -491,7 +530,7 @@ export function EventList({ events, onOpen, onDelete }) {
       {past.length > 0 && (
         <div className="opacity-50" data-passati>
           <h3 className="sezione">Passati</h3>
-          <EventRows events={past} onOpen={onOpen} onDelete={onDelete} />
+          <EventRows events={past} onOpen={onOpen} onDelete={onDelete} passati />
         </div>
       )}
     </>

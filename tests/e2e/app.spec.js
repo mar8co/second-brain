@@ -708,6 +708,17 @@ test("Archivio a box: Ristoranti ed Eventi con i link ai contenuti; passati in g
   await expect(page.getByRole("link", { name: /Da Enzo al 29 · Via dei Vascellari 29, Roma/ })).toHaveAttribute("href", /query=Da%20Enzo%20al%2029%2C%20Via%20dei%20Vascellari%2029%2C%20Roma$/);
   await expect(page.getByRole("link", { name: /Bar San Calisto · Via Prova 5, Roma/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Apri in Mappe/ })).toHaveCount(0);
+  // Nella scheda: riepilogo prima dei punti chiave; categorie subito sotto, fuori da Dettagli;
+  // gli eventi con la data e il calendario solo per quelli non passati.
+  const riep = page.locator("[data-riepilogo]");
+  expect((await riep.getByRole("heading", { name: "Riepilogo" }).boundingBox()).y).toBeLessThan((await riep.getByText("Punti chiave").boundingBox()).y);
+  await expect(page.locator("[data-categorie]")).toBeVisible();
+  expect((await page.locator("[data-categorie]").boundingBox()).y).toBeLessThan((await page.getByRole("button", { name: "Modifica", exact: true }).boundingBox()).y);
+  const evCarbonara = page.locator("[data-evento]", { hasText: "Serata carbonara da Enzo" });
+  await expect(evCarbonara.getByRole("button", { name: "Aggiungi al calendario" })).toBeVisible();
+  const evPassato = page.locator("[data-evento]", { hasText: "Degustazione di primavera" });
+  await expect(evPassato).toContainText("passato");
+  await expect(evPassato.getByRole("button", { name: /calendario/ })).toHaveCount(0);
   await page.goBack();
 
   // Eventi: prossimi per data, poi senza data, in fondo i passati in grigio.
@@ -720,6 +731,8 @@ test("Archivio a box: Ristoranti ed Eventi con i link ai contenuti; passati in g
   expect(senzaData.y).toBeLessThan(passato.y);
   await expect(page.getByRole("heading", { name: "Passati" })).toBeVisible();
   await expect(page.locator("[data-passati]")).toHaveCSS("opacity", "0.5");
+  // Agli eventi passati non serve "Aggiungi al calendario".
+  await expect(page.locator("[data-passati]").getByRole("button", { name: /calendario/ })).toHaveCount(0);
   await expect(page.getByText("Serata carbonara da Enzo").locator("xpath=ancestor::li[1]").getByRole("link", { name: /Apri su Guida di prova/ })).toBeVisible();
   // Il riquadro della data è giallo.
   const tra10 = new Date();
