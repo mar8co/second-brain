@@ -509,7 +509,7 @@ function QaBubbles({ msg, byId, archiveOk, onOpen, onCopy }) {
           ) : r.kind === "none" ? (
             <p className="font-semibold">Nei tuoi contenuti non trovo nulla su questo. Prova con altre parole.</p>
           ) : r.kind === "error" ? (
-            <p className="font-semibold">Risposta AI non disponibile ({r.error}).{maybe.length ? " Ecco i contenuti più vicini:" : " Riprova tra poco."}</p>
+            <p className="font-semibold">Ora non riesco a rispondere.{maybe.length ? " Ecco i contenuti più vicini:" : " Riprova tra poco."}</p>
           ) : (
             <p className="font-semibold">Ecco i contenuti più vicini alla tua domanda:</p>
           )}

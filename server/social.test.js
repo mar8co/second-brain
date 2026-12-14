@@ -310,7 +310,7 @@ describe("lettura completa dal link", () => {
     const net = fakeNet({ apify: [{ url: "https://www.tiktok.com/@x/video/1", input: "x", error: "Post not found or private", errorCode: "POST_NOT_FOUND_OR_PRIVATE" }] });
     const r = await readLink("https://www.tiktok.com/@x/video/7312345678901234567", { env, fetchImpl: net.fetchImpl });
     expect(r.status).toBe("inaccessible");
-    expect(r.detail).toBe("Post non leggibile: privato, rimosso o non disponibile. (Post not found or private, POST_NOT_FOUND_OR_PRIVATE)");
+    expect(r.detail).toBe("Post non leggibile: privato, rimosso o non disponibile.");
   });
 
   it("Facebook: link di condivisione risolto, Reel senza video riletto dalla pagina watch", async () => {
@@ -403,8 +403,8 @@ describe("lettura completa dal link", () => {
       [() => json({ error: { type: "x402-payment-required", message: "Insufficient credits" } }, 402), /Crediti gratuiti di Apify del mese esauriti/],
       [() => json({ error: { type: "invalid-token" } }, 401), /controlla APIFY_TOKEN/],
       [() => json([], 201), /Post non leggibile: privato, rimosso o non disponibile/],
-      [() => json([{ inputUrl: reel, error: "not_found", errorDescription: "Post does not exist" }], 201), /Post does not exist/],
-      [() => json([{ url: reel, error: "no_items", errorDescription: "Empty or private data for provided input" }], 201), /Empty or private data/],
+      [() => json([{ inputUrl: reel, error: "not_found", errorDescription: "Post does not exist" }], 201), /^Post non leggibile: privato, rimosso o non disponibile\.$/],
+      [() => json([{ url: reel, error: "no_items", errorDescription: "Empty or private data for provided input" }], 201), /^Post non leggibile: privato, rimosso o non disponibile\.$/],
     ];
     for (const [apify, msg] of cases) {
       const net = fakeNet({ apify });
