@@ -526,10 +526,14 @@ test("Archivio a box: una scatola per categoria, dentro le copertine; Vista pass
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Archivio");
   await expect(page.getByRole("button", { name: "Acquisti, 1 contenuto" })).toBeVisible();
 
-  // Ricerca: i box mostrano solo ciò che corrisponde.
+  // Ricerca: i risultati compaiono subito in elenco, non chiusi nei box.
   await page.getByLabel("Cerca nell'archivio").fill("lampada");
+  await expect(page.locator("ul.righe li")).toHaveCount(1);
+  await expect(page.locator("ul.righe li").first()).toContainText(/lampada/i);
+  await expect(page.getByRole("button", { name: "Acquisti, 1 contenuto" })).toHaveCount(0);
+  // Cancellata la ricerca tornano i box.
+  await page.getByLabel("Cerca nell'archivio").fill("");
   await expect(page.getByRole("button", { name: "Acquisti, 1 contenuto" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Ricette, 1 contenuto" })).toHaveCount(0);
 });
 
 test("Archivio a box: Ristoranti ed Eventi con i link ai contenuti; passati in grigio in fondo", async ({ page }) => {

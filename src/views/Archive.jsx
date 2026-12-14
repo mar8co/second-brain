@@ -265,12 +265,15 @@ export default function Archive({ archive, store, toast, query, navigate, openIt
     </button>
   );
   const principale = !sezione && !dentro && items.length > 0;
+  // Cercando o filtrando dalla pagina principale, i risultati si vedono subito
+  // in elenco, non chiusi dentro i box.
+  const inElenco = vista === "lista" || (!sezione && !filters.category && (Boolean(q.trim()) || shown.length > 0));
   const sezioneTile = fissi.find((t) => t.id === sezione);
   const titolo = sezione ? sezioneTile.name : dentro ? filters.category : "Archivio";
   const indietro = sezione ? () => closeBox({ sezione: "" }) : dentro ? () => closeBox({ category: "" }) : null;
   const conteggio = sezione
     ? sezioneTile.sub
-    : vista === "box" && !filters.category
+    : !inElenco && !filters.category
       ? boxes.length === 1 ? "1 categoria" : `${boxes.length} categorie`
       : results.length === 1 ? "1 elemento" : `${results.length} elementi`;
   return (
@@ -438,7 +441,7 @@ export default function Archive({ archive, store, toast, query, navigate, openIt
           )
         ) : (
           <>
-            {vista === "lista" ? (
+            {inElenco ? (
               <ItemList items={results} onOpen={apri(results, { bg: "#ffffff", fg: "#0a0a0a" })} onDelete={removeFromList} />
             ) : filters.category ? (
               <ItemGrid items={results} onOpen={apri(results, categoryColor(filters.category, nomiCat))} />
