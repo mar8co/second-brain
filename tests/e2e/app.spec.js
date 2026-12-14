@@ -44,6 +44,12 @@ async function addLink(page, url, note) {
   await page.getByRole("button", { name: "Salva", exact: true }).click();
 }
 
+// Azione del menu "…" della scheda di un contenuto.
+async function azione(page, nome) {
+  await page.getByRole("button", { name: "Altre azioni" }).click();
+  await page.getByRole("dialog", { name: "Altre azioni" }).getByRole("button", { name: nome, exact: true }).click();
+}
+
 test("chat vuota; second-brain in alto; barra con solo Chat e Archivio; Rianalizza e Aggiungi in Impostazioni; Filtri solo icona sotto la ricerca", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "second-brain" })).toBeVisible();
@@ -215,19 +221,23 @@ test("salva una nota, la ritrova dopo il ricaricamento e la elimina", async ({ p
   await expect(page).toHaveURL(/\/elemento\//);
   await expect(page.getByRole("heading", { name: "Idea regalo per Giulia" })).toBeVisible();
   await expect(page.getByText("Salvato", { exact: true })).toBeVisible();
-  // Modifica ed Elimina (rosso) affiancati sotto il riepilogo; Indietro a
-  // sinistra della stellina.
-  const elimina = page.getByRole("button", { name: "Elimina" });
-  await expect(elimina).toHaveCSS("background-color", "rgb(224, 42, 13)");
-  const modifica = await page.getByRole("button", { name: "Modifica" }).boundingBox();
-  const cestino = await elimina.boundingBox();
-  expect(cestino.x).toBeGreaterThan(modifica.x + modifica.width - 1);
-  expect(Math.abs(cestino.y - modifica.y)).toBeLessThan(4);
+  // Modifica ed Elimina (rosso) nel menu "…"; Indietro tondo da 44 px a
+  // sinistra della stellina, anche lei da 44 px.
+  await expect(page.getByRole("button", { name: "Elimina" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Altre azioni" }).click();
+  const menu = page.getByRole("dialog", { name: "Altre azioni" });
+  await expect(menu.getByRole("button")).toHaveText(["Modifica", "Rileggi", "Elimina"]);
+  await expect(menu.getByRole("button", { name: "Elimina" })).toHaveCSS("color", "rgb(224, 42, 13)");
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
   const indietro = await page.getByRole("button", { name: "Indietro" }).boundingBox();
   const stella = await page.getByRole("button", { name: /preferiti/i }).first().boundingBox();
   expect(indietro.x + indietro.width).toBeLessThan(stella.x + 1);
   expect(Math.abs(indietro.y - stella.y)).toBeLessThan(4);
-  await expect(page.getByRole("button", { name: "Elimina" })).toHaveCount(1);
+  for (const b of [indietro, stella, await page.getByRole("button", { name: "Altre azioni" }).boundingBox()]) {
+    expect(Math.round(b.width)).toBeGreaterThanOrEqual(44);
+    expect(Math.round(b.height)).toBeGreaterThanOrEqual(44);
+  }
 
   await page.reload();
   await expect(page.getByRole("heading", { name: "Idea regalo per Giulia" })).toBeVisible();
@@ -238,14 +248,14 @@ test("salva una nota, la ritrova dopo il ricaricamento e la elimina", async ({ p
   await page.goto("/archivio");
   await page.getByText("Idea regalo per Giulia").click();
   // Eliminazione subito, senza "Sei sicuro?": l'avviso permette di annullare.
-  await page.getByRole("button", { name: "Elimina" }).click();
+  await azione(page, "Elimina");
   await expect(page).toHaveURL(/\/archivio$/);
   await expect(page.getByText("Ancora niente qui")).toBeVisible();
   // Annulla rimette l'elemento e riapre la sua scheda.
   await page.getByRole("button", { name: "Annulla" }).click();
   await expect(page).toHaveURL(/\/elemento\//);
   await expect(page.getByRole("heading", { name: "Idea regalo per Giulia" })).toBeVisible();
-  await page.getByRole("button", { name: "Elimina" }).click();
+  await azione(page, "Elimina");
   await expect(page.getByText("Elemento eliminato")).toBeVisible();
   await expect(page.getByText("Elemento eliminato")).toBeHidden({ timeout: 8000 });
   await page.waitForTimeout(500);
@@ -517,7 +527,7 @@ test("Archivio a box: una scatola per categoria, dentro le copertine; Vista pass
   await expect(page.getByRole("button", { name: "Acquisti, 1 contenuto" })).toBeVisible();
   // "Categorie" fa lo stesso passo indietro, senza lasciare il box nella cronologia.
   await page.getByRole("button", { name: "Ricette, 1 contenuto" }).click();
-  await page.getByRole("button", { name: "Categorie", exact: true }).click();
+  await page.getByRole("button", { name: "Indietro", exact: true }).click();
   await expect(page).not.toHaveURL(/category=/);
   await page.goBack();
   await expect(page).not.toHaveURL(/category=/);
@@ -526,7 +536,7 @@ test("Archivio a box: una scatola per categoria, dentro le copertine; Vista pass
   await expect(page).toHaveURL(/category=Ricette/);
 
   // Vista Lista dal menu "…": la lista di sempre, e la scelta resta dopo il ricaricamento.
-  await page.getByRole("button", { name: "Categorie", exact: true }).click();
+  await page.getByRole("button", { name: "Indietro", exact: true }).click();
   await opzione(page, "Mostra come lista");
   await expect(page.locator("ul.righe li").first()).toBeVisible();
   await page.reload();
@@ -565,10 +575,10 @@ test("Archivio a box: Ristoranti ed Eventi con i link ai contenuti; passati in g
   // Ristoranti: nome, via e sotto il link al contenuto; i posti che non sono locali no.
   await ristoranti.click();
   await expect(page).toHaveURL(/sezione=ristoranti/);
-  // Filtri sta a destra, sulla stessa riga di "Categorie".
-  const cat = await page.getByRole("button", { name: "Categorie", exact: true }).boundingBox();
+  // Filtri sta a destra, sulla stessa riga di Indietro.
+  const cat = await page.getByRole("button", { name: "Indietro", exact: true }).boundingBox();
   const fil = await page.getByRole("button", { name: "Filtri" }).boundingBox();
-  expect(Math.abs(fil.y - cat.y)).toBeLessThan(4);
+  expect(Math.abs(fil.y + fil.height / 2 - (cat.y + cat.height / 2))).toBeLessThan(4);
   expect(fil.x + fil.width).toBeGreaterThan(page.viewportSize().width - 30);
   const righe = page.locator("li[data-scheda-locale]");
   await expect(righe).toHaveCount(2);
@@ -734,7 +744,7 @@ test("Archivio a box: Ristoranti ed Eventi con i link ai contenuti; passati in g
   const riep = page.locator("[data-riepilogo]");
   expect((await riep.getByRole("heading", { name: "Riepilogo" }).boundingBox()).y).toBeLessThan((await riep.getByText("Punti chiave").boundingBox()).y);
   await expect(page.locator("[data-categorie]")).toBeVisible();
-  expect((await page.locator("[data-categorie]").boundingBox()).y).toBeLessThan((await page.getByRole("button", { name: "Modifica", exact: true }).boundingBox()).y);
+  expect((await page.locator("[data-categorie]").boundingBox()).y).toBeLessThan((await page.getByText("Dettagli", { exact: true }).boundingBox()).y);
   const evCarbonara = page.locator("[data-evento]", { hasText: "Serata carbonara da Enzo" });
   await expect(evCarbonara.getByRole("button", { name: "Aggiungi al calendario" })).toBeVisible();
   const evPassato = page.locator("[data-evento]", { hasText: "Degustazione di primavera" });
@@ -743,7 +753,7 @@ test("Archivio a box: Ristoranti ed Eventi con i link ai contenuti; passati in g
   await page.goBack();
 
   // Eventi: prossimi per data, poi senza data, in fondo i passati in grigio.
-  await page.getByRole("button", { name: "Categorie", exact: true }).click();
+  await page.getByRole("button", { name: "Indietro", exact: true }).click();
   await page.getByRole("button", { name: /^Eventi,/ }).click();
   const prossimo = await page.getByText("Serata carbonara da Enzo").boundingBox();
   const senzaData = await page.getByText("Festa del quartiere").boundingBox();
@@ -797,7 +807,7 @@ test("Archivio a box: Ristoranti ed Eventi con i link ai contenuti; passati in g
   await expect(page.locator("[data-biglietto]")).toHaveCount(nBigl);
 
   // Passando a lista le due sezioni non ci sono: resta la lista di sempre.
-  await page.getByRole("button", { name: "Categorie", exact: true }).click();
+  await page.getByRole("button", { name: "Indietro", exact: true }).click();
   await vista(page, "lista");
   await expect(page.getByRole("button", { name: /^Ristoranti,/ })).toHaveCount(0);
   await expect(page.locator("ul.righe li")).toHaveCount(1);
@@ -1317,16 +1327,15 @@ test("foto: lo swipe passa alla foto successiva/precedente; eliminandone una si 
   const la = await vicina.boundingBox();
   expect(Math.abs(la.y - qui.y)).toBeLessThan(1);
   expect(Math.abs(la.x - qui.x - (page.viewportSize().width - 32 + 40))).toBeLessThan(1);
-  // Ha gli stessi colori della pagina vera: sfondo blu, testo bianco, Elimina rosso.
+  // Ha gli stessi colori della pagina vera: sfondo blu, testo bianco.
   const colori = (sel) =>
     page.locator(sel).first().evaluate((el) => {
       const c = window.getComputedStyle(el);
       return [c.backgroundColor, c.color];
     });
-  for (const sel of ["h1", ".bottone.rosso", ".bottone.chiaro"]) expect(await colori(`.anteprima-scheda.dopo ${sel}`)).toEqual(await colori(`article ${sel}`));
+  for (const sel of ["h1", ".tondo"]) expect(await colori(`.anteprima-scheda.dopo ${sel}`)).toEqual(await colori(`article ${sel}`));
   const sfondo = await page.evaluate(() => window.getComputedStyle(document.body).backgroundColor);
   expect((await colori(".anteprima-scheda.dopo"))[0]).toBe(sfondo);
-  expect(await colori("article .bottone.rosso")).toEqual(["rgb(224, 42, 13)", "rgb(255, 255, 255)"]);
   // Lasciando dopo pochi pixel torna al suo posto e la vicina sparisce.
   await tocchi(["move", 195], ["end", 195]);
   await expect(page.locator(".anteprima-scheda")).toHaveCount(0);
@@ -1363,7 +1372,7 @@ test("foto: lo swipe passa alla foto successiva/precedente; eliminandone una si 
   // Eliminando la seconda si passa alla terza, senza tornare all'archivio.
   await swipe(-150);
   await expect(titolo).toHaveText(nome(1));
-  await page.getByRole("button", { name: "Elimina" }).click();
+  await azione(page, "Elimina");
   await expect(page).toHaveURL(/\/elemento\//);
   await expect(titolo).toHaveText(nome(2));
   // Annulla riapre la foto eliminata (non la successiva), di nuovo al suo posto.

@@ -6,9 +6,11 @@
 import { messaggioStato } from "../lib/stato.js";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { CopyNote } from "../components/ItemCard.jsx";
-import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Ellipsis } from "lucide-react";
+import { Foglio } from "../components/Foglio.jsx";
+import { copyText } from "../lib/clipboard.js";
 import Stella from "../components/Stella.jsx";
-import { Page, Testata } from "../components/Layout.jsx";
+import { BottoneIndietro, Page, Testata } from "../components/Layout.jsx";
 import { AiBadge, ChipEditor, EmptyState, ErrorBox, StatusBadge, TypeIcon } from "../components/ui.jsx";
 import { usePageColor } from "../hooks/usePageColor.js";
 import { PAGE, detailBox } from "../lib/colors.js";
@@ -108,8 +110,8 @@ export default function Detail({ id, archive, store, ai, back, navigate, toast }
 
   return (
     <Page>
-      {/* Niente barra in alto: "Indietro" sta sulla riga della stellina,
-          Modifica ed Elimina sotto il riepilogo. */}
+      {/* Niente barra in alto: Indietro sta sulla riga della stellina, con a
+          destra le frecce e il menu "…" (Modifica, Rileggi, Copia link, Elimina). */}
       <div className="testata !min-h-0 !pb-1" aria-hidden="true" />
       <div ref={pista} className={`carosello${entra ? ` entra-da-${entra === "-" ? "sinistra" : "destra"}` : ""}`} onAnimationEnd={(e) => e.target === e.currentTarget && setEntra(null)}>
         {vicine && prevItem && <Anteprima lato="prima" item={prevItem} colore={colore(prevItem)} store={store} ai={ai} />}
@@ -134,6 +136,7 @@ function Anteprima({ lato, item, colore, store, ai }) {
 
 function Scheda({ item, store, ai, archive, back, toast, pos, tot, hasPrev, hasNext, onNav, onRemove, onEdit, anteprima = false }) {
   const [busy, setBusy] = useState(null);
+  const [menu, setMenu] = useState(false);
   const [error, setError] = useState(null);
   const [fileUrl, setFileUrl] = useState(() => urlNoto(item));
   const coverUrl = useCoverUrl(item);
@@ -190,6 +193,10 @@ function Scheda({ item, store, ai, archive, back, toast, pos, tot, hasPrev, hasN
 
   const site = item.site_name || (item.url ? displayHost(item.url) : TYPES[item.type]?.label);
   const reprocessable = ((item.url && !item.file_path) || canReadFile) && (item.status !== "processing" || stale);
+  // Un solo "Rileggi": rilegge dalla fonte se si può, altrimenti rifà solo il
+  // riepilogo dell'AI (al posto di Rianalizza, Rigenera e Proponi categorie).
+  const puoRileggere = Boolean(reprocessable || (ai && item.status !== "processing"));
+  const rileggi = () => run("rileggi", () => (reprocessable ? archive.reprocess(item) : archive.classify(item)));
 
   const showVideo = item.file_path && isVideo(item.file_mime) && fileUrl;
   const cover = showVideo ? (
@@ -225,24 +232,24 @@ function Scheda({ item, store, ai, archive, back, toast, pos, tot, hasPrev, hasN
       <section aria-live="polite" className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.92rem] font-semibold">
         {/* Stellina tutta a sinistra, frecce a destra, sulla stessa riga. */}
         <span className="flex items-center gap-2">
-          <button type="button" onClick={() => back("/")} className="flex h-7 items-center gap-0.5 rounded-full border-[1.5px] border-inchiostro pl-1 pr-2.5 text-[0.85rem] font-bold">
-            <ChevronLeft className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
-            Indietro
-          </button>
-          <Stella item={item} className="h-7 w-7 rounded-full border-[1.5px] border-inchiostro" size={15} />
+          <BottoneIndietro onClick={() => back("/")} />
+          <Stella item={item} className="h-11 w-11 rounded-full border-[1.5px] border-inchiostro" size={17} />
         </span>
         <StatusBadge status={item.status} />
-        <span className="ml-auto flex items-center gap-1">
+        <span className="ml-auto flex items-center gap-1.5">
           {(hasPrev || hasNext) && [["Precedente", "prev", hasPrev, ChevronLeft], ["Successivo", "next", hasNext, ChevronRight]].map(([l, dir, has, Ico]) => (
-              <button key={l} type="button" aria-label={l} disabled={!has} onClick={() => onNav?.(dir)} className="grid h-7 w-7 place-items-center rounded-full border-[1.5px] border-inchiostro opacity-60 disabled:opacity-15">
-                <Ico className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+              <button key={l} type="button" aria-label={l} disabled={!has} onClick={() => onNav?.(dir)} className="grid h-11 w-11 place-items-center rounded-full border-[1.5px] border-inchiostro opacity-60 disabled:opacity-15">
+                <Ico className="h-[18px] w-[18px]" strokeWidth={2.5} aria-hidden="true" />
               </button>
             ))}
+          <button type="button" className="tondo" aria-label="Altre azioni" aria-haspopup="dialog" onClick={() => setMenu(true)}>
+            <Ellipsis className="h-5 w-5" strokeWidth={2.6} aria-hidden="true" />
+          </button>
         </span>
         {problem && <p className="order-last basis-full font-medium leading-snug">{messaggioStato(item.status_detail) || status.hint}</p>}
         {reprocessable && (problem || stale) && (
-          <button type="button" className="link" disabled={!!busy} onClick={() => run("reprocess", () => archive.reprocess(item))}>
-            {busy === "reprocess" ? "Rianalizzo…" : "Rianalizza"}
+          <button type="button" className="link min-h-[44px]" disabled={!!busy} onClick={rileggi}>
+            {busy === "rileggi" ? "Rileggo…" : "Rileggi"}
           </button>
         )}
       </section>
@@ -289,7 +296,7 @@ function Scheda({ item, store, ai, archive, back, toast, pos, tot, hasPrev, hasN
         <div className="mt-5">
           {/* Riepilogo e punti chiave in un solo blocco, il riepilogo per primo. */}
           <section className="rounded-[18px] bg-[var(--superficie)] p-4" data-riepilogo>
-            <h2 className="sezione">Riepilogo</h2>
+            <h2 className="sezione !mt-0">Riepilogo</h2>
             <AiBadge>{item.ai.applied ? "Categorie e tag assegnati dall'AI · da verificare" : "Generato dall'AI · da verificare"}</AiBadge>
             {item.ai.summary ? <p className="mt-2.5 font-medium leading-snug">{item.ai.summary}</p> : <p className="mt-2.5 font-medium text-tenue">Dati insufficienti per un riassunto.</p>}
             {points.length > 0 && (
@@ -302,9 +309,9 @@ function Scheda({ item, store, ai, archive, back, toast, pos, tot, hasPrev, hasN
             )}
           </section>
         </div>
-      ) : ai && item.status !== "processing" ? (
-        <button type="button" className="bottone chiaro largo mt-6" disabled={!!busy} onClick={() => run("classify", () => archive.classify(item))}>
-          {busy === "classify" ? "Analizzo…" : "Proponi categorie e tag con l'AI"}
+      ) : puoRileggere && item.status !== "processing" ? (
+        <button type="button" className="bottone chiaro largo mt-6" disabled={!!busy} onClick={rileggi}>
+          {busy === "rileggi" ? "Rileggo…" : "Rileggi con l'AI"}
         </button>
       ) : null}
 
@@ -336,15 +343,33 @@ function Scheda({ item, store, ai, archive, back, toast, pos, tot, hasPrev, hasN
       )}
       <EventiDelContenuto events={eventi} />
 
-      <div className="mt-4 grid grid-cols-2 gap-3">
-        <button type="button" className="bottone chiaro" onClick={onEdit}>
-          Modifica
-        </button>
-        <button type="button" className="bottone rosso gap-1.5" onClick={onRemove} disabled={!!busy}>
-          <Trash2 className="h-[17px] w-[17px]" strokeWidth={2.4} aria-hidden="true" />
-          Elimina
-        </button>
-      </div>
+      {menu && (
+        <Foglio label="Altre azioni" onClose={() => setMenu(false)}>
+          <div className="border-t border-riga">
+            {[
+              ["Modifica", onEdit],
+              puoRileggere && ["Rileggi", rileggi],
+              item.url && ["Copia link", async () => toast((await copyText(item.url)) ? "Link copiato" : "Copia non riuscita")],
+              ["Elimina", onRemove, true],
+            ]
+              .filter(Boolean)
+              .map(([label, fn, rosso]) => (
+                <button
+                  key={label}
+                  type="button"
+                  className={`flex min-h-[52px] w-full items-center border-b border-riga text-left text-[1.05rem] font-extrabold tracking-[-0.02em] ${rosso ? "text-[#e02a0d]" : ""}`}
+                  disabled={!!busy}
+                  onClick={() => {
+                    setMenu(false);
+                    fn();
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+          </div>
+        </Foglio>
+      )}
 
       {error && <div className="mt-4"><ErrorBox>{error}</ErrorBox></div>}
 
@@ -392,7 +417,7 @@ function Scheda({ item, store, ai, archive, back, toast, pos, tot, hasPrev, hasN
             <div>
               <h3 className="micro mb-1 font-semibold">Trascrizione del video</h3>
               <p className="text-[0.92rem] font-medium leading-snug text-tenue">
-                Reel, TikTok, video di Facebook e YouTube vengono trascritti in automatico dal link, e i caroselli letti slide per slide (solo post pubblici). Se non è stato possibile, premi Rianalizza oppure incolla qui il testo.
+                Reel, TikTok, video di Facebook e YouTube vengono trascritti in automatico dal link, e i caroselli letti slide per slide (solo post pubblici). Se non è stato possibile, premi Rileggi oppure incolla qui il testo.
               </p>
               <label htmlFor={transcriptId} className="sr-only">Testo della trascrizione</label>
               <textarea id={transcriptId} className="campo mt-2 min-h-[110px]" placeholder="Incolla la trascrizione…" value={transcript} onChange={(e) => setTranscript(e.target.value)} />
@@ -411,11 +436,6 @@ function Scheda({ item, store, ai, archive, back, toast, pos, tot, hasPrev, hasN
             </div>
           )}
 
-          {item.ai && ai && (
-            <button type="button" className="link" disabled={!!busy} onClick={() => run("classify", () => archive.classify(item))}>
-              {busy === "classify" ? "Rigenero…" : "Rigenera il riepilogo"}
-            </button>
-          )}
 
         </div>
       </details>

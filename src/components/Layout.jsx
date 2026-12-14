@@ -5,13 +5,20 @@ import AddMenu from "./AddMenu.jsx";
 // Il titolo della pagina non sta nell'intestazione: è il primo elemento della
 // pagina, enorme.
 
+// Un solo Indietro in tutta l'app: tondo da 44 px con la freccia.
+export function BottoneIndietro({ onClick, className = "" }) {
+  return (
+    <button type="button" onClick={onClick} className={`tondo text-[1.7rem] font-semibold ${className}`} aria-label="Indietro">
+      <span aria-hidden="true" className="-mt-1 -translate-x-px">‹</span>
+    </button>
+  );
+}
+
 export function Testata({ onBack, left, right }) {
   return (
     <header className="testata">
       {onBack ? (
-        <button type="button" onClick={onBack} className="tondo text-[1.7rem] font-semibold" aria-label="Indietro">
-          <span aria-hidden="true" className="-mt-1 -translate-x-px">‹</span>
-        </button>
+        <BottoneIndietro onClick={onBack} />
       ) : (
         left || <span />
       )}
