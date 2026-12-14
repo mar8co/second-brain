@@ -8,7 +8,7 @@ import { BottoneIndietro, Page } from "../components/Layout.jsx";
 import Calendario from "../components/Calendario.jsx";
 import { usePageColor } from "../hooks/usePageColor.js";
 import { BOX_FIXED, PAGE, categoryColor } from "../lib/colors.js";
-import { moveBox, orderBoxes, readOrder, saveOrder } from "../lib/boxorder.js";
+import { ordinaPerAttivita } from "../lib/boxorder.js";
 import { ItemGrid, ItemList } from "../components/ItemCard.jsx";
 import CategoryBoxes from "../components/CategoryBoxes.jsx";
 import { EventList, OrdinaLocali, RestaurantList } from "../components/Spots.jsx";
@@ -223,23 +223,20 @@ export default function Archive({ archive, store, toast, query, navigate, openIt
     { id: "foto", name: "Foto e video", Icon: Images, items: tuttiFoto, sub: tuttiFoto.length ? plural(tuttiFoto.length, "file", "file") : "Ancora nessuno" },
     { id: "file", name: "File e note", Icon: FileText, items: [...tuttiDocs, ...tutteNote], sub: tuttiDocs.length + tutteNote.length ? [tuttiDocs.length ? plural(tuttiDocs.length, "file", "file") : "", tutteNote.length ? plural(tutteNote.length, "nota", "note") : ""].filter(Boolean).join(" · ") : "Ancora nessuno" },
   ].map((t) => ({ ...t, kind: "fisso", color: BOX_FIXED[t.id] }));
-  const [ordineSalvato, setOrdineSalvato] = useState(readOrder);
-  const [ordina, setOrdina] = useState(false);
+  // Ordine automatico: box fissi, poi le categorie più attive di recente.
   const tiles = useMemo(() => {
     const nomi = [...new Set(items.flatMap((it) => it.categories || []))].sort((a, b) => a.localeCompare(b, "it"));
-    const all = [...fissi, ...boxes.map(([name, its]) => ({ id: `c:${name}`, kind: "categoria", name, items: its, sub: plural(its.length, "contenuto", "contenuti"), color: categoryColor(name, nomi) }))];
-    const byId = new Map(all.map((t) => [t.id, t]));
-    return orderBoxes(all.map((t) => t.id), ordineSalvato).map((id) => byId.get(id));
-  }, [boxes, items, restaurants, tuttiEventi, tuttiFoto, tuttiDocs, tutteNote, ordineSalvato]); // eslint-disable-line react-hooks/exhaustive-deps
-  const moveTile = (id, dir) => {
-    const next = moveBox(tiles.map((t) => t.id), id, dir);
-    setOrdineSalvato(next);
-    saveOrder(next);
-  };
+    return ordinaPerAttivita([...fissi, ...boxes.map(([name, its]) => ({ id: `c:${name}`, kind: "categoria", name, items: its, sub: plural(its.length, "contenuto", "contenuti"), color: categoryColor(name, nomi) }))]);
+  }, [boxes, items, restaurants, tuttiEventi, tuttiFoto, tuttiDocs, tutteNote]); // eslint-disable-line react-hooks/exhaustive-deps
   const openTile = (t) => (t.kind === "fisso" ? openBox({ sezione: t.id }) : openBox({ category: t.name }));
   const cats = useMemo(() => countBy(items, "categories"), [items]);
   const authors = useMemo(() => countValues(items, "author"), [items]);
   const sites = useMemo(() => countValues(items, "site_name"), [items]);
+  // Scelte di Fonte: i tipi presenti nell'archivio, poi i siti.
+  const fonti = useMemo(() => {
+    const tipi = countValues(items, "type").map(([k, n]) => [`t:${k}`, TYPES[k]?.label || k, n]);
+    return [...tipi, ...sites.map(([s, n]) => [`s:${s}`, s, n])];
+  }, [items, sites]);
   // Dalla lista: swipe sulla riga e "Elimina", con "Annulla" per qualche secondo.
   const removeFromList = (item) => {
     const undo = archive.removeSoon(item);
@@ -308,23 +305,6 @@ export default function Archive({ archive, store, toast, query, navigate, openIt
           <h2 className="sezione !mt-3.5 !border-b-0 !pb-0">
             <span className="flex min-w-0 items-center gap-2">
               {indietro && <BottoneIndietro onClick={indietro} />}
-              {/* Pagina principale: Riordina a sinistra; a destra Box/Lista e i Filtri. */}
-              {principale && !ordina && (
-                <>
-                  {vista === "box" && (
-                    <button type="button" className="pillola" onClick={() => setOrdina(true)}>
-                      <ArrowUpDown className="h-3.5 w-3.5" strokeWidth={2.6} aria-hidden="true" />
-                      Riordina
-                    </button>
-                  )}
-                </>
-              )}
-              {ordina && (
-                <button type="button" className="pillola attiva" onClick={() => setOrdina(false)}>
-                  <Check className="h-3.5 w-3.5" strokeWidth={2.8} aria-hidden="true" />
-                  Fine
-                </button>
-              )}
               <span aria-live="polite" className="sr-only">{conteggio}</span>
             </span>
             {sezione === "ristoranti" && restaurants.length > 0 ? (
@@ -335,7 +315,7 @@ export default function Archive({ archive, store, toast, query, navigate, openIt
             ) : (
               (sezione || dentro) && filtriBtn
             )}
-            {principale && !ordina && (
+            {principale && (
               <span className="flex shrink-0 items-center gap-1.5">
                 {/* Una sola pill: mostra la vista a cui si passa. */}
                 <button type="button" className="pillola" onClick={() => setVista(vista === "box" ? "lista" : "box")}>
@@ -377,10 +357,10 @@ export default function Archive({ archive, store, toast, query, navigate, openIt
             ) : (
               <>
                 {vista === "lista" && <Scelta label="Categoria" value={filters.category} vuoto="Tutte" onChange={(v) => setParam({ category: v })} options={cats} />}
-                <Scelta label="Tipo" value={filters.type} onChange={(v) => setParam({ type: v })} options={Object.entries(TYPES).map(([k, t]) => [k, t.label])} />
+                {/* Fonte: il tipo di contenuto (Nota, File…) o il sito da cui viene, in un solo filtro. */}
+                <Scelta label="Fonte" value={filters.type ? `t:${filters.type}` : filters.site ? `s:${filters.site}` : ""} vuoto="Tutte" onChange={(v) => setParam({ type: v.startsWith("t:") ? v.slice(2) : "", site: v.startsWith("s:") ? v.slice(2) : "" })} options={fonti} />
                 <Periodo from={filters.from} to={filters.to} onChange={(v) => setParam(v)} />
                 <Scelta label="Preferiti" value={filters.preferiti} onChange={(v) => setParam({ preferiti: v })} options={[["1", "Solo preferiti"]]} />
-                <Scelta label="Sito" value={filters.site} onChange={(v) => setParam({ site: v })} options={sites} />
                 <Scelta label="Autore" value={filters.author} onChange={(v) => setParam({ author: v })} options={authors} />
                 <Scelta label="Ordina per" value={ordine === "recenti" ? "" : ordine} vuoto="Più recenti" onChange={(v) => setParam({ ordine: v })} options={[["vecchi", "Meno recenti"], ["nome", "Nome A–Z"]]} />
               </>
@@ -441,7 +421,7 @@ export default function Archive({ archive, store, toast, query, navigate, openIt
             ) : filters.category ? (
               <ItemGrid items={results} onOpen={apri(results, categoryColor(filters.category, nomiCat))} />
             ) : (
-              <CategoryBoxes tiles={tiles} onOpen={openTile} ordina={ordina} onMove={moveTile} />
+              <CategoryBoxes tiles={tiles} onOpen={openTile} />
             )}
           </>
         )}
