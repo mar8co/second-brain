@@ -335,8 +335,8 @@ export function RestaurantList({ restaurants, onOpen, onStreet, onLink, onRegeo,
     if (gruppo === "tipo") return r.zona || r.citta || SENZA_ZONA;
     if (gruppo === "citta") return [t, r.zona].filter(Boolean).join(" · ");
     if (gruppo === "nome") return [t, r.zona || r.citta].filter(Boolean).join(" · ");
-    // Nel gruppo di un paese estero: anche la città.
-    if (isEstero(r)) return [t, r.citta].filter(Boolean).join(" · ");
+    // Nel gruppo di un paese estero o tra quelli senza quartiere: anche la città.
+    if (isEstero(r) || !r.zona) return [t, r.citta].filter(Boolean).join(" · ");
     return t;
   };
 

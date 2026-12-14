@@ -687,7 +687,9 @@ test("Archivio a box: Ristoranti ed Eventi con i link ai contenuti; passati in g
   await expect(sedeMilano.getByRole("link", { name: /Via Seconda 7, Milano/ })).toHaveAttribute("href", /query=Bar%20San%20Calisto%2C%20Via%20Seconda%207%2C%20Milano$/);
   await expect(righe.filter({ hasText: "Bar San Calisto" })).toHaveCount(2);
   await expect(sedeRoma.getByRole("link")).toHaveCount(1);
-  await expect(page.locator("section[data-gruppo-locali]", { has: sedeMilano }).locator("h3")).toContainText("Milano");
+  // Sede senza quartiere: nel gruppo "Quartiere da trovare", con la città sotto il nome.
+  await expect(page.locator("section[data-gruppo-locali]", { has: sedeMilano }).locator("h3")).toContainText("Quartiere da trovare");
+  await expect(sedeMilano.locator("[data-tipo-locale]")).toContainText("Milano");
   await page.reload();
   await expect(sedeRoma).toBeVisible();
   await expect(sedeMilano).toBeVisible();
@@ -708,8 +710,11 @@ test("Archivio a box: Ristoranti ed Eventi con i link ai contenuti; passati in g
   // Niente link al post nella riga: si apre dalla scheda. Sotto il tipo, la via con il link a Maps.
   await expect(enzo.getByRole("link", { name: /Apri su/ })).toHaveCount(0);
   // La via scritta a mano fa ricercare il quartiere (qui l'AI finta non lo sa):
-  // il Bar passa sotto "Roma".
-  await expect(page.locator("section[data-gruppo-locali]", { hasText: "Bar San Calisto" }).locator("h3")).toContainText("Roma");
+  // il Bar passa sotto "Quartiere da trovare" (Roma è una città, non un quartiere),
+  // con la città sotto il nome.
+  const gruppoBar = page.locator("section[data-gruppo-locali]", { hasText: "Bar San Calisto" });
+  await expect(gruppoBar.locator("h3")).toContainText("Quartiere da trovare");
+  await expect(gruppoBar.locator("[data-tipo-locale]").first()).toContainText("Roma");
   await expect(page.locator("section[data-gruppo-locali]")).toHaveCount(2);
   const tipo = await enzo.locator("[data-tipo-locale]").boundingBox();
   expect((await mappa.boundingBox()).y).toBeGreaterThan(tipo.y + tipo.height - 1);

@@ -65,7 +65,9 @@ export function cittaDi(address) {
 // solo elenco per nome: [{ key, label, list, controllare? }], prima i gruppi più
 // numerosi; quelli senza zona o città in fondo. Per quartiere, in fondo a tutto
 // "Via da controllare": i locali di cui né l'AI né OpenStreetMap hanno trovato la via.
-export const SENZA_ZONA = "Zona non indicata";
+// Per quartiere una città non è un quartiere: i locali senza quartiere vanno in
+// "Quartiere da trovare", in fondo.
+export const SENZA_ZONA = "Quartiere da trovare";
 export const SENZA_CITTA = "Città non indicata";
 export const DA_CONTROLLARE = "Senza indirizzo";
 export const ORDINI_LOCALI = [
@@ -95,7 +97,7 @@ export function gruppiLocali(restaurants, per = "zona") {
             ? DA_CONTROLLARE
             : estero
               ? r.paese
-              : r.zona || r.citta || SENZA_ZONA;
+              : r.zona || SENZA_ZONA;
     const k = normalize(label);
     if (!m.has(k)) m.set(k, { key: k, label, list: [], ...(controllare ? { controllare: true } : {}), ...(estero ? { estero: true } : {}) });
     m.get(k).list.push(r);

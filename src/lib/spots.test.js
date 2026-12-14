@@ -301,7 +301,7 @@ describe("tipo e zona dei locali", () => {
     expect(cittaDi("")).toBe("");
   });
 
-  it("gruppi per zona (quartiere, poi città, poi in fondo senza zona) e per tipo", () => {
+  it("gruppi per quartiere (in fondo quelli senza quartiere, anche se hanno la città) e per tipo", () => {
     const places = [
       { name: "Da Enzo", address: "Via dei Vascellari 29, Roma", kind: "ristorante", tipo: "trattoria", zona: "Trastevere" },
       { name: "Bar San Calisto", address: "Roma", kind: "ristorante", zona: "Trastevere" },
@@ -310,7 +310,8 @@ describe("tipo e zona dei locali", () => {
     ];
     const r = restaurantsOf([{ id: "a", created_at: "2026-10-01", ai: { v: 5, places } }]);
     expect(r.find((x) => x.name === "Bar San Calisto")).toMatchObject({ tipo: "bar", zona: "Trastevere", citta: "Roma" });
-    expect(gruppiLocali(r).map((g) => [g.label, g.list.length])).toEqual([["Milano", 1], ["Trastevere", 2], [SENZA_ZONA, 1]]);
+    expect(gruppiLocali(r).map((g) => [g.label, g.list.length])).toEqual([["Trastevere", 2], [SENZA_ZONA, 2]]);
+    expect(SENZA_ZONA).toBe("Quartiere da trovare");
     expect(gruppiLocali(r, "tipo").map((g) => g.label)).toEqual(["Bar e caffè", "Ristoranti", "Street food", "Trattorie"]);
     expect(gruppiLocali(r, "citta").map((g) => [g.label, g.list.length])).toEqual([["Milano", 1], ["Roma", 2], [SENZA_CITTA, 1]]);
     expect(gruppiLocali(r, "nome").map((g) => [g.label, g.list.map((x) => x.name)])).toEqual([["", ["Bar San Calisto", "Da Enzo", "Luini", "Senza nulla"]]]);
@@ -354,7 +355,7 @@ describe("tipo e zona dei locali", () => {
     ];
     const r = restaurantsOf([{ id: "a", created_at: "2026-10-01", ai: { v: 5, places } }]);
     const g = gruppiLocali(r);
-    expect(g.map((x) => [x.label, x.list.map((l) => l.name)])).toEqual([["Roma", ["Ancora da cercare"]], ["Trastevere", ["Da Enzo"]], [DA_CONTROLLARE, ["Introvabile"]]]);
+    expect(g.map((x) => [x.label, x.list.map((l) => l.name)])).toEqual([["Trastevere", ["Da Enzo"]], [SENZA_ZONA, ["Ancora da cercare"]], [DA_CONTROLLARE, ["Introvabile"]]]);
     expect(g[2].controllare).toBe(true);
     expect(gruppiLocali(r, "tipo").some((x) => x.controllare)).toBe(false);
   });
