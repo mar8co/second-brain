@@ -415,7 +415,16 @@ test("ricerca, filtri e domanda sull'archivio con fonti", async ({ page }) => {
   await nav.getByRole("link", { name: "Archivio" }).click();
   await expect(page).toHaveURL(/\/archivio/);
   await nav.getByRole("link", { name: "Chat" }).click();
-  await expect(page.getByText(/I tuoi contenuti non bastano per rispondere/)).toBeVisible();
+  await expect(page.getByText("Non l'ho trovato tra le tue cose.")).toBeVisible();
+  // Nessun contenuto vicino alla palestra: niente "Forse cercavi".
+  await expect(page.locator("[data-forse]")).toHaveCount(0);
+
+  // Risposta non trovata ma con contenuti vicini: "Forse cercavi" li propone.
+  await box.fill("la trattoria di Trastevere è aperta la domenica?");
+  await box.press("Enter");
+  const forse = page.locator("[data-forse]").last();
+  await expect(forse).toContainText("Forse cercavi");
+  await expect(forse.getByRole("link", { name: /Trattoria Da Enzo/ })).toBeVisible();
 
   // La cronologia resta dopo il ricaricamento; la citazione apre la fonte
   await page.reload();
