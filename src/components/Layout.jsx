@@ -35,7 +35,7 @@ const TABS = [
 
 // Pillola nera flottante al centro con la scheda attiva accesa in chiaro (solo parole);
 // a destra, in ogni schermata, il tondo + per aggiungere foto, file, link o note.
-export function BottomNav({ path, navigate, archive, toast }) {
+export function BottomNav({ path, navigate, onSalva }) {
   const suChat = path === "/" || path === "/chiedi";
   // Scheda da cui si è partiti: aprendo una fonte dalla Chat resta accesa Chat,
   // aprendo un contenuto dall'Archivio resta accesa Archivio.
@@ -65,7 +65,7 @@ export function BottomNav({ path, navigate, archive, toast }) {
           );
         })}
       </nav>
-      <div className="barra-piu">{path !== "/aggiungi" && <AddMenu archive={archive} navigate={navigate} toast={toast} grande dalDestra />}</div>
+      <div className="barra-piu"><AddMenu onApri={onSalva} grande /></div>
     </div>
   );
 }
