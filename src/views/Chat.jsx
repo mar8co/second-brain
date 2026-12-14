@@ -458,6 +458,7 @@ function QaBubbles({ msg, byId, archiveOk, onOpen, onCopy }) {
   const answered = r && (r.kind === "answer" || r.kind === "insufficient");
   const sources = answered ? (r.sources || []).map((id) => ({ id, item: byId.get(id), quote: r.quotes?.[id] || "" })) : [];
   const maybe = (r?.candidates || []).map((id) => byId.get(id)).filter(Boolean).slice(0, 5);
+  const forse = maybe.filter((it) => !(r?.sources || []).includes(it.id)).slice(0, 3);
   const openSource = (n) => {
     const s = sources[n - 1];
     if (s?.item) onOpen(s.item);
@@ -503,7 +504,7 @@ function QaBubbles({ msg, byId, archiveOk, onOpen, onCopy }) {
             </>
           ) : r.kind === "insufficient" ? (
             <>
-              {!r.aiuto && <p className="font-extrabold tracking-[-0.02em]">I tuoi contenuti non bastano per rispondere.</p>}
+              {!r.aiuto && <p className="font-extrabold tracking-[-0.02em]">Non l'ho trovato tra le tue cose.</p>}
               {r.answer && <AnswerText text={r.answer} count={sources.length} onCite={openSource} />}
             </>
           ) : r.kind === "none" ? (
@@ -517,6 +518,13 @@ function QaBubbles({ msg, byId, archiveOk, onOpen, onCopy }) {
           {answerText && !msg.pending && <CopyIcon label="Copia risposta" onClick={() => onCopy(answerText)} className="!top-2.5" />}
           {answered && <Sources sources={sources} archiveOk={archiveOk} onOpen={onOpen} />}
           {r && !msg.pending && !answered && r.kind !== "none" && <Nearby items={maybe} onOpen={onOpen} />}
+          {/* Risposta non trovata: i contenuti più vicini alla domanda, per non restare senza uscita. */}
+          {r?.kind === "insufficient" && !msg.pending && forse.length > 0 && (
+            <div className="mt-4" data-forse>
+              <p className="text-[0.95rem] font-extrabold tracking-[-0.02em]">Forse cercavi</p>
+              <Nearby items={forse} onOpen={onOpen} />
+            </div>
+          )}
           {r && !msg.pending && <Ora iso={msg.answeredAt || msg.at} className="-mb-1 mt-1.5 text-tenue" />}
         </div>
       </div>
