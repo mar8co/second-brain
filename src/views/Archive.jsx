@@ -3,8 +3,8 @@
 import { setGalleria } from "../lib/galleria.js";
 import { api } from "../lib/api.js";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, Check, ChevronLeft, ArrowUpDown, FileText, Images, LayoutGrid, List, Settings, SlidersHorizontal, Utensils } from "lucide-react";
-import { Page } from "../components/Layout.jsx";
+import { CalendarDays, Check, ArrowUpDown, FileText, Images, LayoutGrid, List, Settings, SlidersHorizontal, Utensils } from "lucide-react";
+import { BottoneIndietro, Page } from "../components/Layout.jsx";
 import Calendario from "../components/Calendario.jsx";
 import { usePageColor } from "../hooks/usePageColor.js";
 import { BOX_FIXED, PAGE, categoryColor } from "../lib/colors.js";
@@ -307,12 +307,7 @@ export default function Archive({ archive, store, toast, query, navigate, openIt
         {!loading && (
           <h2 className="sezione !mt-3.5 !border-b-0 !pb-0">
             <span className="flex min-w-0 items-center gap-2">
-              {indietro && (
-                <button type="button" className="pillola" onClick={indietro}>
-                  <ChevronLeft className="h-3.5 w-3.5" strokeWidth={2.8} aria-hidden="true" />
-                  Categorie
-                </button>
-              )}
+              {indietro && <BottoneIndietro onClick={indietro} />}
               {/* Pagina principale: Riordina a sinistra; a destra Box/Lista e i Filtri. */}
               {principale && !ordina && (
                 <>
