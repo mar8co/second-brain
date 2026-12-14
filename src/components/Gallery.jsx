@@ -41,7 +41,7 @@ function Tile({ item, store, onOpen }) {
         {!visual && (
           <span className="flex h-full w-full flex-col items-center justify-center gap-1.5 p-2 text-center">
             <FileText className="h-7 w-7" strokeWidth={2} aria-hidden="true" />
-            <span className="line-clamp-2 break-all text-[0.7rem] font-bold leading-tight">{item.file_name || label}</span>
+            <span className="line-clamp-2 break-all text-[0.75rem] font-bold leading-tight">{item.file_name || label}</span>
           </span>
         )}
         {url && (video ? (

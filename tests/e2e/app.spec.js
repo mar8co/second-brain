@@ -1172,6 +1172,41 @@ test("chat: la risposta compare mentre l'AI la scrive, poi arrivano le fonti", a
   await expect(risposta.getByText("Sto scrivendo la risposta…")).toHaveCount(0);
 });
 
+test("tocco e barra: i numerini delle fonti si toccano anche a 20 px dal centro; aprendo una fonte dalla Chat resta accesa Chat", async ({ page }) => {
+  await addLink(page, `${FIX}/ricetta`);
+  await expect(page.getByText("Analizzato", { exact: true })).toBeVisible();
+  await page.goto("/");
+  const box = page.getByLabel("Chiedi alla tua memoria");
+  await box.fill("cosa ho salvato sul limone?");
+  await box.press("Enter");
+  const risposta = page.locator("[data-risposta]").last();
+  const fonte = risposta.getByRole("button", { name: "Fonte 1" }).first();
+  await expect(fonte).toBeVisible();
+  // Area di tocco di 44 px: un punto a 20 px dal centro (in verticale) colpisce ancora il numerino.
+  const b = await fonte.boundingBox();
+  expect(b.height).toBeGreaterThanOrEqual(18);
+  const colpito = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.getAttribute("aria-label"), [b.x + b.width / 2, b.y + b.height / 2 - 20]);
+  expect(colpito).toBe("Fonte 1");
+  // L'ora delle bolle non scende sotto i 12 px.
+  const ora = await page.locator("time[data-ora]").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(ora).toBeGreaterThanOrEqual(12);
+  // Aprendo la fonte, nella barra resta accesa Chat; toccando Chat si torna alla conversazione.
+  await risposta.getByRole("button", { name: /^Fonti/ }).click();
+  await risposta.locator("ol a[href^='/elemento/']").first().click();
+  await expect(page).toHaveURL(/\/elemento\//);
+  const barra = page.getByRole("navigation", { name: "Navigazione principale" });
+  await expect(barra.getByRole("link", { name: "Chat" })).toHaveAttribute("aria-current", "page");
+  await expect(barra.getByRole("link", { name: "Archivio" })).not.toHaveAttribute("aria-current", "page");
+  await barra.getByRole("link", { name: "Chat" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  // Dall'Archivio, invece, resta accesa Archivio.
+  await barra.getByRole("link", { name: "Archivio" }).click();
+  await page.getByLabel("Cerca nell'archivio").fill("limone");
+  await page.locator("ul.righe a").first().click();
+  await expect(page).toHaveURL(/\/elemento\//);
+  await expect(barra.getByRole("link", { name: "Archivio" })).toHaveAttribute("aria-current", "page");
+});
+
 test("Aggiungi: i pulsanti non sono attaccati al titolo", async ({ page }) => {
   await page.goto("/aggiungi");
   const h = await page.getByRole("heading", { name: "Aggiungi", level: 1 }).boundingBox();

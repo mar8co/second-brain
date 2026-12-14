@@ -125,7 +125,7 @@ export function ItemCard({ item, onOpen }) {
         <p className="micro flex items-center gap-1.5">
           <span className="sr-only">{typeLabel(item.type)} · </span>
           <span className="min-w-0 flex-1 truncate">{source}</span>
-          <Stella item={item} className="ml-auto -my-3 h-10 w-8" size={17} />
+          <Stella item={item} className="tocco ml-auto -my-3 h-10 w-8" size={17} />
           <time className="num shrink-0" dateTime={item.created_at}>{formatDate(item.created_at)}</time>
         </p>
         <h3 className="mt-0.5 line-clamp-2 text-[1.15rem] font-extrabold leading-[1.08] tracking-[-0.035em]">{title}</h3>

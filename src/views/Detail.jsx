@@ -13,7 +13,7 @@ import Stella from "../components/Stella.jsx";
 import { BottoneIndietro, Page, Testata } from "../components/Layout.jsx";
 import { AiBadge, ChipEditor, EmptyState, ErrorBox, StatusBadge, TypeIcon } from "../components/ui.jsx";
 import { usePageColor } from "../hooks/usePageColor.js";
-import { PAGE, detailBox } from "../lib/colors.js";
+import { PAGE, detailBox, tenueSu } from "../lib/colors.js";
 import { formatDate, typeLabel } from "../lib/format.js";
 import { displayTitle } from "../lib/item.js";
 import { displayHost } from "../lib/detect.js";
@@ -128,7 +128,7 @@ export default function Detail({ id, archive, store, ai, back, navigate, toast }
 function Anteprima({ lato, item, colore, store, ai }) {
   const { prev, next, pos, tot } = vicini(item.id);
   return (
-    <div className={`anteprima-scheda ${lato} pieno${colore?.fg === "#ffffff" ? " pieno-scuro" : ""}`} style={{ "--sfondo": colore?.bg }} aria-hidden="true" inert="">
+    <div className={`anteprima-scheda ${lato} pieno${colore?.fg === "#ffffff" ? " pieno-scuro" : ""}`} style={{ "--sfondo": colore?.bg, "--tenue": tenueSu(colore?.bg) }} aria-hidden="true" inert="">
       <Scheda item={item} store={store} ai={ai} pos={pos} tot={tot} hasPrev={Boolean(prev)} hasNext={Boolean(next)} anteprima />
     </div>
   );

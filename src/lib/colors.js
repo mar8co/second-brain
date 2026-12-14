@@ -48,10 +48,28 @@ export function categoryColor(name, allNames = []) {
   return i >= 0 ? BOX_PALETTE[i % BOX_PALETTE.length] : pick(name, BOX_PALETTE);
 }
 
+// Testo secondario pieno (non trasparente) per ogni sfondo colorato, scelto per
+// avere almeno 4,6:1 di contrasto (WCAG AA per il testo piccolo). Sul blu il
+// secondario è bianco come il testo: un bianco più tenue lì non si leggerebbe.
+const TENUE = {
+  "var(--rosso)": "#39130d",
+  "var(--giallo)": "#4f430a",
+  "var(--verde)": "#113922",
+  "var(--rosa)": "#4f3a41",
+  "var(--arancio)": "#4f290e",
+  "var(--grigio)": "#3f3e3c",
+  "var(--sabbia)": "#454139",
+  "var(--blu)": "#ffffff",
+  "#0a0a0a": "#c2c2c2",
+};
+export function tenueSu(bg) {
+  return TENUE[bg];
+}
+
 // Stile di una scatola: sfondo, testo e testo tenue coerenti.
 export function boxStyle({ bg, fg }) {
   const chiaro = fg === "#ffffff";
-  return { background: bg, color: fg, "--tenue": chiaro ? "rgb(255 255 255 / 0.75)" : "rgb(10 10 10 / 0.7)", boxShadow: chiaro ? "none" : undefined };
+  return { background: bg, color: fg, "--tenue": tenueSu(bg) || (chiaro ? "#ffffff" : "#3f3e3c"), boxShadow: chiaro ? "none" : undefined };
 }
 
 // Colore della scheda = colore del box in cui sta l'elemento in Archivio: foto e
