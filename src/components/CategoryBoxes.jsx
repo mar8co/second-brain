@@ -1,19 +1,18 @@
 // Archivio a box: una scatola colorata per ogni box. I box fissi (Ristoranti,
 // Eventi, Foto e video, File) hanno un'icona; quelli delle categorie le
 // copertine dei contenuti (fino a 4). Il nome grande e quanti sono.
-// In modalità "Ordina" ogni scatola ha due frecce per spostarla.
-import { ChevronLeft, ChevronRight } from "lucide-react";
+// L'ordine è automatico (vedi lib/boxorder.js).
 import { Thumb } from "./ItemCard.jsx";
 import { boxStyle } from "../lib/colors.js";
 
 // `tiles`: [{ id, kind: "fisso" | "categoria", name, sub, color, Icon?, items? }]
-export default function CategoryBoxes({ tiles, onOpen, ordina = false, onMove }) {
+export default function CategoryBoxes({ tiles, onOpen }) {
   return (
     <ul className="grid grid-cols-2 gap-3 pt-3.5">
-      {tiles.map((t, i) => (
+      {tiles.map((t) => (
         <li key={t.id} className="relative min-w-0">
           {t.kind === "fisso" ? (
-            <button type="button" className="scatola fissa" style={boxStyle(t.color)} aria-label={`${t.name}, ${t.sub}`} onClick={() => !ordina && onOpen(t)}>
+            <button type="button" className="scatola fissa" style={boxStyle(t.color)} aria-label={`${t.name}, ${t.sub}`} onClick={() => onOpen(t)}>
               <t.Icon className="h-9 w-9" strokeWidth={2.2} aria-hidden="true" />
               <span className="mt-auto block pt-6">
                 <b className="block break-words text-[1.3rem] font-extrabold leading-[1.02] tracking-[-0.04em]">{t.name}</b>
@@ -21,21 +20,11 @@ export default function CategoryBoxes({ tiles, onOpen, ordina = false, onMove })
               </span>
             </button>
           ) : (
-            <button type="button" className="scatola" style={boxStyle(t.color)} aria-label={`${t.name}, ${t.sub}`} onClick={() => !ordina && onOpen(t)}>
+            <button type="button" className="scatola" style={boxStyle(t.color)} aria-label={`${t.name}, ${t.sub}`} onClick={() => onOpen(t)}>
               <Mosaico items={t.items} />
               <b className="mt-2.5 block break-words text-[1.3rem] font-extrabold leading-[1.02] tracking-[-0.04em]">{t.name}</b>
               <span className="micro mt-0.5 block font-semibold">{t.sub}</span>
             </button>
-          )}
-          {ordina && (
-            <span className="absolute right-2 top-2 flex gap-1.5">
-              <button type="button" className="tondo !h-9 !w-9 bg-white text-[#0a0a0a]" aria-label={`Sposta ${t.name} prima`} disabled={i === 0} onClick={() => onMove(t.id, -1)}>
-                <ChevronLeft className="h-4 w-4" strokeWidth={2.8} aria-hidden="true" />
-              </button>
-              <button type="button" className="tondo !h-9 !w-9 bg-white text-[#0a0a0a]" aria-label={`Sposta ${t.name} dopo`} disabled={i === tiles.length - 1} onClick={() => onMove(t.id, 1)}>
-                <ChevronRight className="h-4 w-4" strokeWidth={2.8} aria-hidden="true" />
-              </button>
-            </span>
           )}
         </li>
       ))}

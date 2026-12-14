@@ -14,9 +14,9 @@ test.beforeEach(async ({ page }, info) => {
 
 // "Altri campi (facoltativi)" è chiuso: lo apre se serve (titolo, nota del link, categorie, tag).
 // Menu "…" della pagina principale dell'Archivio: filtri, vista e ordine dei box.
-// Comandi dell'Archivio: pill Box/Lista e Riordina a sinistra, Filtri a destra.
+// Comandi dell'Archivio: pill Box/Lista e Filtri a destra.
 async function opzione(page, voce) {
-  const nomi = { "Mostra come lista": "Lista", "Mostra come box": "Box", "Riordina i box": "Riordina" };
+  const nomi = { "Mostra come lista": "Lista", "Mostra come box": "Box" };
   if (nomi[voce]) return page.getByRole("button", { name: nomi[voce], exact: true }).click();
   await page.getByRole("button", { name: voce }).click();
 }
@@ -353,8 +353,11 @@ test("ricerca, filtri e domanda sull'archivio con fonti", async ({ page }) => {
   await expect(page.getByRole("button", { name: /^Tag/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Stato/ })).toHaveCount(0);
   await expect(page.getByText("Nessun filtro attivo")).toBeVisible();
-  await page.getByRole("button", { name: /^Tipo/ }).click();
-  await page.getByRole("option", { name: "Nota" }).click();
+  // Tipo e Sito sono un solo filtro: Fonte. Preferiti resta.
+  await expect(page.getByRole("button", { name: /^Sito/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Preferiti/ })).toBeVisible();
+  await page.getByRole("button", { name: /^Fonte/ }).click();
+  await page.getByRole("option", { name: /^Nota/ }).click();
   await expect(page.getByText("1 elemento")).toBeVisible();
   await expect(page.getByText("Trattoria Da Enzo")).toBeVisible();
   // "Azzera filtri" in cima al riquadro dei filtri
@@ -497,12 +500,11 @@ test("Archivio a box: una scatola per categoria, dentro le copertine; Vista pass
 
   // Di partenza: box, uno per categoria, con il numero dei contenuti.
   await page.goto("/archivio");
-  // Riordina a sinistra; a destra la pill Lista (la vista alternativa) e i Filtri, sulla stessa riga.
+  // Niente Riordina: l'ordine è automatico. A destra la pill Lista e i Filtri, sulla stessa riga.
   await expect(page.getByRole("button", { name: "Box", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Riordina", exact: true })).toHaveCount(0);
   const lst = await page.getByRole("button", { name: "Lista", exact: true }).boundingBox();
-  const rio = await page.getByRole("button", { name: "Riordina", exact: true }).boundingBox();
   const fil0 = await page.getByRole("button", { name: /^Filtri/ }).boundingBox();
-  expect(rio.x + rio.width).toBeLessThan(lst.x);
   expect(lst.x + lst.width).toBeLessThan(fil0.x);
   expect(fil0.x - (lst.x + lst.width)).toBeLessThan(16);
   expect(fil0.x + fil0.width).toBeGreaterThan(page.viewportSize().width - 30);
@@ -1042,7 +1044,7 @@ test("Archivio a box: il box Foto e video mostra la foto salvata", async ({ page
   await expect(page.getByRole("link", { name: "vestito.png" }).locator("img")).toBeVisible();
 });
 
-test("Archivio a box: i box fissi Foto e video e File hanno le stesse dimensioni di Ristoranti e si possono riordinare", async ({ page }) => {
+test("Archivio a box: i box fissi Foto e video e File hanno le stesse dimensioni di Ristoranti", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Aggiungi foto, video o file" }).click();
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("menuitem", { name: "Foto, video o file" }).click()]);
@@ -1057,17 +1059,7 @@ test("Archivio a box: i box fissi Foto e video e File hanno le stesse dimensioni
     expect(Math.abs(b.width - r.width)).toBeLessThan(2);
     expect(Math.abs(b.height - r.height)).toBeLessThan(2);
   }
-  // Riordino: File passa prima di Foto e video.
-  const x0 = (await size("File e note")).y * 1000 + (await size("File e note")).x;
-  await opzione(page, "Riordina i box");
-  await page.getByRole("button", { name: "Sposta File e note prima" }).click();
-  await page.getByRole("button", { name: "Sposta File e note prima" }).click();
-  await page.getByRole("button", { name: "Fine" }).click();
-  const x1 = (await size("File e note")).y * 1000 + (await size("File e note")).x;
-  expect(x1).toBeLessThan(x0);
-  await page.reload();
-  const x2 = (await size("File e note")).y * 1000 + (await size("File e note")).x;
-  expect(x2).toBe(x1);
+  await expect(page.getByRole("button", { name: /^Sposta / })).toHaveCount(0);
   // Il box File mostra il documento.
   await page.getByRole("button", { name: /^File e note,/ }).click();
   await expect(page.getByRole("heading", { name: "File e note", level: 1 })).toBeVisible();
