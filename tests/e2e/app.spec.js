@@ -1188,7 +1188,7 @@ test("tocco e barra: i numerini delle fonti si toccano anche a 20 px dal centro;
   const colpito = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.getAttribute("aria-label"), [b.x + b.width / 2, b.y + b.height / 2 - 20]);
   expect(colpito).toBe("Fonte 1");
   // L'ora delle bolle non scende sotto i 12 px.
-  const ora = await page.locator("time[data-ora]").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  const ora = await page.locator("time[data-ora]").first().evaluate((el) => parseFloat(window.getComputedStyle(el).fontSize));
   expect(ora).toBeGreaterThanOrEqual(12);
   // Aprendo la fonte, nella barra resta accesa Chat; toccando Chat si torna alla conversazione.
   await risposta.getByRole("button", { name: /^Fonti/ }).click();
